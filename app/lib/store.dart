@@ -51,16 +51,27 @@ class AppProfile {
 
 /// Estado local persistente: perfis de app, prompts salvos, app selecionado e a lista de IAs.
 /// Tudo em SharedPreferences (nada sensível). A UI observa os ValueNotifier.
+class JobRecord {
+  String id;
+  String createdAt;
+  String objective;
+  JobRecord({required this.id, required this.createdAt, this.objective = ''});
+  Map<String, dynamic> toJson() => {'id': id, 'createdAt': createdAt, 'objective': objective};
+  factory JobRecord.fromJson(Map<String, dynamic> j) => JobRecord(id: (j['id'] ?? '').toString(), createdAt: (j['createdAt'] ?? '').toString(), objective: (j['objective'] ?? '').toString());
+}
+
 class Store {
   static const _kProfiles = 'vixya_profiles';
   static const _kPrompts = 'vixya_prompts';
   static const _kSelected = 'vixya_selected_project';
+  static const _kJobs = 'vixya_jobs';
 
   static final ValueNotifier<List<AppProfile>> profiles = ValueNotifier([]);
   // prompts salvos POR APP (chave = projectId; '' = geral/sem app). Cada app tem os seus.
   static final ValueNotifier<Map<String, List<String>>> promptsByApp = ValueNotifier({});
   static final ValueNotifier<String> selectedProjectId = ValueNotifier(''); // '' = nenhum
   static final ValueNotifier<List<String>> models = ValueNotifier([]);
+  static final ValueNotifier<List<JobRecord>> jobs = ValueNotifier([]);
   // "usar" um prompt na aba Prompts joga o texto aqui; a aba Execução lê e preenche o campo.
   static final ValueNotifier<String?> pendingObjective = ValueNotifier(null);
 
@@ -86,6 +97,11 @@ class Store {
       promptsByApp.value = {};
     }
     selectedProjectId.value = p.getString(_kSelected) ?? '';
+    try {
+      jobs.value = (jsonDecode(p.getString(_kJobs) ?? '[]') as List).map((e) => JobRecord.fromJson(e as Map<String, dynamic>)).toList();
+    } catch (_) {
+      jobs.value = [];
+    }
   }
 
   static Future<void> _persist() async {
@@ -93,6 +109,16 @@ class Store {
     await p.setString(_kProfiles, jsonEncode(profiles.value.map((e) => e.toJson()).toList()));
     await p.setString(_kPrompts, jsonEncode(promptsByApp.value));
     await p.setString(_kSelected, selectedProjectId.value);
+    await p.setString(_kJobs, jsonEncode(jobs.value.map((e) => e.toJson()).toList()));
+  }
+
+  static Future<void> addJob(String id, String objective) async {
+    final list = [...jobs.value];
+    list.removeWhere((e) => e.id == id);
+    list.insert(0, JobRecord(id: id, createdAt: DateTime.now().toIso8601String(), objective: objective.trim()));
+    if (list.length > 20) list.removeRange(20, list.length);
+    jobs.value = list;
+    await _persist();
   }
 
   static List<String> promptsFor(String projectId) =>

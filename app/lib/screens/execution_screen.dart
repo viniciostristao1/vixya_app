@@ -160,9 +160,10 @@ class _ExecutionScreenState extends State<ExecutionScreen> {
     try {
       final files = [_video!, ..._shots];
       if (_voice == 'mine' && _voiceFile != null) files.add(_voiceFile!);
+      final obj = _objective.text.trim();
       final id = await Api.createJob(
         files: files,
-        objective: _objective.text.trim(),
+        objective: obj,
         style: _style,
         model: _model,
         language: _lang,
@@ -171,6 +172,7 @@ class _ExecutionScreenState extends State<ExecutionScreen> {
         voice: _voice,
         projectId: Store.selectedProjectId.value,
       );
+      await Store.addJob(id, obj);
       if (mounted) {
         Navigator.push(context, MaterialPageRoute(builder: (_) => ProgressScreen(jobId: id)));
       }
@@ -324,6 +326,24 @@ class _ExecutionScreenState extends State<ExecutionScreen> {
         ),
         const SizedBox(height: 12),
         Text('v0.1.22 • ${Config.backendUrl}', style: const TextStyle(fontSize: 10, color: Colors.grey), textAlign: TextAlign.center),
+        const SizedBox(height: 16),
+        ValueListenableBuilder<List<JobRecord>>(
+          valueListenable: Store.jobs,
+          builder: (context, list, _) {
+            if (list.isEmpty) return Padding(padding: const EdgeInsets.only(top: 8), child: Text(tr('noRecent'), style: const TextStyle(fontSize: 11, color: Colors.grey), textAlign: TextAlign.center));
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(tr('recentVideos'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+              const SizedBox(height: 8),
+              for (final j in list.take(5))
+                Card(child: ListTile(
+                  dense: true,
+                  title: Text(j.objective.isEmpty ? j.id : j.objective, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+                  subtitle: Text(j.id, style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                  trailing: FilledButton.tonal(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProgressScreen(jobId: j.id))), child: Text(tr('open'), style: const TextStyle(fontSize: 11))),
+                )),
+            ]);
+          },
+        ),
       ],
     );
   }

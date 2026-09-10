@@ -28,6 +28,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
   double _display = 0.02;
   int _phaseStartMs = DateTime.now().millisecondsSinceEpoch;
   String? _error;
+  int _queuePos = 0;
+  int _queueDepth = 0;
   bool _busy = false;
   VideoPlayerController? _player;
   int _loadedVersion = -1;
@@ -119,6 +121,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
         _version = (s['version'] as int?) ?? _version;
         _progress = (s['progress'] as int?) ?? _progress;
         _error = s['error'] as String?;
+        _queuePos = (s['queue_position'] as int?) ?? 0;
+        _queueDepth = (s['queue_depth'] as int?) ?? 0;
       });
       if (_state == 'WAITING_APPROVAL' && _loadedVersion != _version) {
         _loadedVersion = _version;
@@ -315,6 +319,40 @@ class _ProgressScreenState extends State<ProgressScreen> {
         const SizedBox(height: 12),
         Text('${tr('failed')}\n${_error ?? ''}', textAlign: TextAlign.center),
       ]);
+    }
+    if (_state == 'QUEUED') {
+      final pos = _queuePos > 0 ? _queuePos : 1;
+      final total = _queueDepth > 0 ? _queueDepth : pos;
+      final detail = pos <= 1 && _queueDepth <= 1 ? tr('queuedNext') : tr('queuedDetail', {'pos': '$pos', 'total': '$total'});
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          const SizedBox(width: 32, height: 32, child: CircularProgressIndicator(strokeWidth: 3)),
+          const SizedBox(height: 16),
+          Text(tr('queued'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 6),
+          Text(detail, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+          const SizedBox(height: 16),
+          ClipRRect(borderRadius: BorderRadius.circular(10), child: const LinearProgressIndicator(minHeight: 8)),
+        ]),
+      );
+    }
+    if (_state == 'RENDERING') {
+      final pct = _progress.clamp(0, 100);
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Expanded(child: Text(_band().label, style: Theme.of(context).textTheme.titleMedium)),
+            const SizedBox(width: 12),
+            Text('$pct%', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+          ]),
+          const SizedBox(height: 12),
+          ClipRRect(borderRadius: BorderRadius.circular(10), child: LinearProgressIndicator(value: pct / 100, minHeight: 14)),
+          const SizedBox(height: 8),
+          Text(pct < 90 ? tr('buildingVideo') : tr('finalTouches'), style: const TextStyle(fontSize: 11, color: Colors.grey)),
+        ]),
+      );
     }
     final label = _band().label;
     final pct = (_display * 100).round().clamp(1, 99);

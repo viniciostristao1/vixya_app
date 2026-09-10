@@ -102,6 +102,12 @@ class Api {
     return jsonDecode(r.body) as Map<String, dynamic>;
   }
 
+  static Future<List<Map<String, dynamic>>> listJobs({int limit = 20}) async {
+    final r = await http.get(_u('/jobs?limit=$limit'), headers: _headers).timeout(const Duration(seconds: 20));
+    if (r.statusCode != 200) return [];
+    return (jsonDecode(r.body) as List).cast<Map<String, dynamic>>();
+  }
+
   /// Nova versão do preview. Se `planJson` vier, troca o VideoPlan (ajuste manual de textos).
   static Future<void> requestVersion(String id, {String? planJson}) async {
     http.Response r;
