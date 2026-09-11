@@ -98,7 +98,9 @@ class Store {
     }
     selectedProjectId.value = p.getString(_kSelected) ?? '';
     try {
-      jobs.value = (jsonDecode(p.getString(_kJobs) ?? '[]') as List).map((e) => JobRecord.fromJson(e as Map<String, dynamic>)).toList();
+      final raw = (jsonDecode(p.getString(_kJobs) ?? '[]') as List).map((e) => JobRecord.fromJson(e as Map<String, dynamic>)).toList();
+      final seen = <String>{};
+      jobs.value = raw.where((e) => e.id.isNotEmpty && seen.add(e.id)).toList();
     } catch (_) {
       jobs.value = [];
     }
@@ -126,16 +128,25 @@ class Store {
       final remote = await Api.listJobs(limit: 20);
       if (remote.isEmpty) return;
       final localIds = jobs.value.map((e) => e.id).toSet();
-      var changed = false;
+      final toAdd = <JobRecord>[];
       for (final r in remote) {
         final id = (r['id'] ?? '').toString();
         if (id.isEmpty || localIds.contains(id)) continue;
-        jobs.value = [JobRecord(id: id, createdAt: (r['created_at'] ?? '').toString(), objective: ''), ...jobs.value];
-        if (jobs.value.length > 20) jobs.value = jobs.value.sublist(0, 20);
-        changed = true;
+        if ((r['state'] ?? '') == 'FAILED' || (r['state'] ?? '') == 'CANCELLED') continue;
+        toAdd.add(JobRecord(id: id, createdAt: (r['created_at'] ?? '').toString(), objective: (r['objective'] ?? '').toString()));
       }
-      if (changed) await _persist();
+      if (toAdd.isEmpty) return;
+      toAdd.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      final merged = [...toAdd, ...jobs.value];
+      final seen = <String>{};
+      jobs.value = merged.where((e) => seen.add(e.id)).take(20).toList();
+      await _persist();
     } catch (_) {}
+  }
+
+  static Future<void> clearHistory() async {
+    jobs.value = [];
+    await _persist();
   }
 
   static List<String> promptsFor(String projectId) =>
