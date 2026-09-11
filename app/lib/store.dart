@@ -121,6 +121,23 @@ class Store {
     await _persist();
   }
 
+  static Future<void> syncFromServer() async {
+    try {
+      final remote = await Api.listJobs(limit: 20);
+      if (remote.isEmpty) return;
+      final localIds = jobs.value.map((e) => e.id).toSet();
+      var changed = false;
+      for (final r in remote) {
+        final id = (r['id'] ?? '').toString();
+        if (id.isEmpty || localIds.contains(id)) continue;
+        jobs.value = [JobRecord(id: id, createdAt: (r['created_at'] ?? '').toString(), objective: ''), ...jobs.value];
+        if (jobs.value.length > 20) jobs.value = jobs.value.sublist(0, 20);
+        changed = true;
+      }
+      if (changed) await _persist();
+    } catch (_) {}
+  }
+
   static List<String> promptsFor(String projectId) =>
       List<String>.from(promptsByApp.value[projectId] ?? const []);
 

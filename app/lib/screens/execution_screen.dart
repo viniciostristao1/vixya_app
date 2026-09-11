@@ -52,9 +52,11 @@ class _ExecutionScreenState extends State<ExecutionScreen> {
     _lang = langCtrl.current.value.code;
     langCtrl.current.addListener(_onLang);
     Store.models.addListener(_onStore);
+    Store.jobs.addListener(_onStore);
     Store.selectedProjectId.addListener(_onStore);
     Store.promptsByApp.addListener(_onStore);
     Store.pendingObjective.addListener(_onPending);
+    Store.syncFromServer();
   }
 
   void _onLang() { if (mounted) setState(() => _lang = langCtrl.current.value.code); }
@@ -71,6 +73,7 @@ class _ExecutionScreenState extends State<ExecutionScreen> {
   void dispose() {
     langCtrl.current.removeListener(_onLang);
     Store.models.removeListener(_onStore);
+    Store.jobs.removeListener(_onStore);
     Store.selectedProjectId.removeListener(_onStore);
     Store.promptsByApp.removeListener(_onStore);
     Store.pendingObjective.removeListener(_onPending);
