@@ -31,6 +31,7 @@ class _ExecutionScreenState extends State<ExecutionScreen> {
   String _aspect = '9:16';
   double _speed = 1.0;
   String _voice = 'none'; // none | ai | mine
+  String _music = 'auto'; // auto | none | upbeat | chill | epic | clean
   File? _voiceFile;
   final _rec = AudioRecorder();
   bool _recording = false;
@@ -173,6 +174,7 @@ class _ExecutionScreenState extends State<ExecutionScreen> {
         aspect: _aspect,
         speed: _speed,
         voice: _voice,
+        music: _music,
         projectId: Store.selectedProjectId.value,
       );
       await Store.addJob(id, obj);
@@ -310,6 +312,16 @@ class _ExecutionScreenState extends State<ExecutionScreen> {
             ]),
           ),
         const SizedBox(height: 12),
+        // TRILHA: automática (a IA escolhe pelo estilo) ou uma faixa pronta; cortes na batida
+        _dd(tr('music'), _music, {
+          'auto': tr('musicAuto'), 'none': tr('musicNone'), 'upbeat': tr('musicUpbeat'),
+          'chill': tr('musicChill'), 'epic': tr('musicEpic'), 'clean': tr('musicClean'),
+        }.entries.map((e) => MapEntry(e.key, e.value)), (v) => setState(() => _music = v)),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(tr('musicHint'), style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary)),
+        ),
+        const SizedBox(height: 12),
         DropdownButtonFormField<String>(
           initialValue: modelValue,
           isExpanded: true,
@@ -328,7 +340,7 @@ class _ExecutionScreenState extends State<ExecutionScreen> {
           label: _sending ? tr('sending') : tr('generate'),
         ),
         const SizedBox(height: 12),
-        Text('v0.1.22 • ${Config.backendUrl}', style: const TextStyle(fontSize: 10, color: Colors.grey), textAlign: TextAlign.center),
+        Text('v0.1.27 • ${Config.backendUrl}', style: const TextStyle(fontSize: 10, color: Colors.grey), textAlign: TextAlign.center),
         const SizedBox(height: 16),
         ValueListenableBuilder<List<JobRecord>>(
           valueListenable: Store.jobs,
