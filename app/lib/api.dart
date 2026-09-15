@@ -62,6 +62,7 @@ class Api {
     double speed = 1.0,
     String voice = 'none',
     String music = 'auto',
+    String level = 'pro',
     String? projectId,
   }) async {
     Future<http.Response> attempt() async {
@@ -73,7 +74,8 @@ class Api {
         ..fields['aspect'] = aspect
         ..fields['speed'] = speed.toString()
         ..fields['voice'] = voice
-        ..fields['music'] = music;
+        ..fields['music'] = music
+        ..fields['level'] = level;
       if (model != null && model.isNotEmpty) req.fields['model'] = model;
       if (projectId != null && projectId.isNotEmpty) req.fields['project_id'] = projectId;
       for (final f in files) {

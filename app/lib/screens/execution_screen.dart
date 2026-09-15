@@ -32,6 +32,7 @@ class _ExecutionScreenState extends State<ExecutionScreen> {
   double _speed = 1.0;
   String _voice = 'none'; // none | ai | mine
   String _music = 'auto'; // auto | none | upbeat | chill | epic | clean
+  String _level = 'pro'; // pro (todos os recursos) | basico (acabamento limpo)
   File? _voiceFile;
   final _rec = AudioRecorder();
   bool _recording = false;
@@ -175,6 +176,7 @@ class _ExecutionScreenState extends State<ExecutionScreen> {
         speed: _speed,
         voice: _voice,
         music: _music,
+        level: _level,
         projectId: Store.selectedProjectId.value,
       );
       await Store.addJob(id, obj);
@@ -321,6 +323,15 @@ class _ExecutionScreenState extends State<ExecutionScreen> {
           padding: const EdgeInsets.only(top: 6),
           child: Text(tr('musicHint'), style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary)),
         ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          title: Text(tr('levelPro'), style: const TextStyle(fontSize: 14)),
+          subtitle: Text(_level == 'pro' ? tr('levelProHint') : tr('levelBasicHint'),
+              style: const TextStyle(fontSize: 11)),
+          value: _level == 'pro',
+          onChanged: (v) => setState(() => _level = v ? 'pro' : 'basico'),
+        ),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
           initialValue: modelValue,
@@ -340,7 +351,7 @@ class _ExecutionScreenState extends State<ExecutionScreen> {
           label: _sending ? tr('sending') : tr('generate'),
         ),
         const SizedBox(height: 12),
-        Text('v0.1.27 • ${Config.backendUrl}', style: const TextStyle(fontSize: 10, color: Colors.grey), textAlign: TextAlign.center),
+        Text('v0.1.28 • ${Config.backendUrl}', style: const TextStyle(fontSize: 10, color: Colors.grey), textAlign: TextAlign.center),
         const SizedBox(height: 16),
         ValueListenableBuilder<List<JobRecord>>(
           valueListenable: Store.jobs,
