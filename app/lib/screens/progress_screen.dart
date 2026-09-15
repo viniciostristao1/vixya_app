@@ -30,6 +30,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
   String? _error;
   int _queuePos = 0;
   int _queueDepth = 0;
+  double? _duration;   // duração REAL do vídeo (s), vem do servidor após renderizar
   bool _busy = false;
   VideoPlayerController? _player;
   int _loadedVersion = -1;
@@ -123,6 +124,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
         _error = s['error'] as String?;
         _queuePos = (s['queue_position'] as int?) ?? 0;
         _queueDepth = (s['queue_depth'] as int?) ?? 0;
+        _duration = (s['video_duration'] as num?)?.toDouble() ?? _duration;
       });
       if (_state == 'WAITING_APPROVAL' && _loadedVersion != _version) {
         _loadedVersion = _version;
@@ -310,7 +312,21 @@ class _ProgressScreenState extends State<ProgressScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        Text('v$_version • ${tr('yourVideo')}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+        Text(
+            'v$_version • ${tr('yourVideo')}${_duration != null ? ' • ${_duration!.toStringAsFixed(1)}s' : ''}',
+            style: const TextStyle(fontSize: 12, color: Colors.grey)),
+      ]);
+    }
+    if (_state == 'COMPLETED') {
+      return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        const Icon(Icons.check_circle_outline, size: 48),
+        const SizedBox(height: 12),
+        Text(tr('yourVideo'), style: Theme.of(context).textTheme.titleMedium),
+        if (_duration != null) ...[
+          const SizedBox(height: 4),
+          Text('${tr('duration')}: ${_duration!.toStringAsFixed(1)}s',
+              style: const TextStyle(fontSize: 13, color: Colors.grey)),
+        ],
       ]);
     }
     if (failed) {
