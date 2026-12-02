@@ -18,3 +18,7 @@ app/web/
 # segredos
 **/key.properties
 **/*.jks
+
+# Python (guarda de docs)
+__pycache__/
+*.pyc
