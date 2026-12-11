@@ -1,6 +1,6 @@
 ---
 name: publicar-vixya-app
-description: Publica uma versão nova do app Vixya (/root/vixya_app) — analyze, versão em DOIS lugares (pubspec.yaml + rótulo vX.Y.Z em execution_screen.dart), commit + push em main (a CI Build APK recria o Release latest), conferência do asset app-release.apk e entrega do link fixo. Usar ao terminar uma melhoria/bugfix do app ("publica", "manda o APK", "solta a versão"). Não usar para mudança só de documentação/skills/tests (commit + push sem versão, não dispara CI), nem para o backend (skill deploy-vixya-backend no repo /root/vixya), nem para compilar Android local (só CI).
+description: Publica uma versão nova do app Vixya (/root/vixya_app): analyze, versão nos dois lugares, push em main (a CI recria o Release latest), conferência do APK e link fixo. Usar ao terminar uma melhoria do app ("publica", "manda o APK"). Não usar para mudança só de documentação, skills ou testes, para o backend (deploy-vixya-backend) nem para build Android local.
 ---
 
 # Publicar o app Vixya
