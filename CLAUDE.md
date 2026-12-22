@@ -1,11 +1,11 @@
 # CLAUDE.md — Vixya App
 
-Carregado automaticamente em toda sessão do Claude Code neste repo. Curto de propósito: as regras vivem em `AGENTS.md`
-(não duplique aqui).
+Carregado sozinho em toda sessão. As regras vivem no `AGENTS.md`; aqui fica só o que mais se esquece.
 
-1. **Ler o `AGENTS.md` inteiro (§0 a §8)** e, em seguida, `/root/vixya/AGENTS.md` (Regra 0 e estado do sistema).
-2. **Ao abrir a sessão:** `git status -sb`, `git log --oneline -5` e `/root/vixya/COLAB.md` (handoff entre as 2 IAs).
-3. **Skill do projeto:** `publicar-vixya-app` (deploy do backend = skill `deploy-vixya-backend` no repo `/root/vixya`).
-4. **O push em `app/**` JÁ publica** (a CI recria o Release `latest`). Versão em 2 lugares: `pubspec.yaml` + rótulo em `execution_screen.dart`.
-5. **Verificação = `PROTOCOLO_VPS.md`:** `flutter analyze lib/`, um comando por vez; APK **só pelo CI**; **NÃO é trading**.
-6. Repo **PÚBLICO**: nenhum segredo (`*.jks`, `key.properties`, `.env`, chaves); nunca desinstalar o app para atualizar.
+1. Ler o `/root/vixya/AGENTS.md` inteiro (regras e estado dos dois repositórios) e depois o `AGENTS.md` daqui.
+2. Ao abrir a sessão: `git status -sb` nos dois e `cd /root/vixya && ./venv/bin/python scripts/saude.py`.
+3. Skill daqui: `publicar-vixya-app`. As do servidor (`vixya-saude`, `deploy-vixya-backend`) moram em `/root/vixya`.
+4. O push em `app/**` já publica. Versão em dois lugares: `pubspec.yaml` e o rótulo da `execution_screen.dart`.
+5. APK só pela CI; um comando pesado por vez (`PROTOCOLO_VPS.md`).
+6. Repositório público: nenhum segredo. Nunca mandar o dono desinstalar para atualizar.
+7. Ao fechar: `python3 /root/vixya/scripts/guarda_docs.py` dando "ok" e commit por caminho.

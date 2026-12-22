@@ -1,0 +1,33 @@
+# ATUALIZACOES.md — o que mudou para quem usa o Vixya
+
+Topo = mais recente. Reconstruído em 2026-12-22 a partir do histórico do git. Melhorias só do servidor não pedem versão nova do app.
+
+## v0.1.29 — 2026-09-15
+Na voz da IA, dá para dizer quando cada fala termina e distribuir as falas pelo vídeo. A duração do vídeo aparece na tela.
+
+## v0.1.28 — 2026-09-15
+Chave "Acabamento profissional": ligada, usa todos os efeitos; desligada, o vídeo sai mais limpo.
+
+## v0.1.27 — 2026-09-15
+Escolha da trilha: automática, animada, relax, épica, clean ou sem música. Os cortes caem na batida.
+
+## v0.1.24 a v0.1.26 — 2026-09-11
+Ajuste da voz e dos textos com o segundo exato de cada um. A lista de vídeos busca os antigos no servidor, sem repetir.
+
+## v0.1.23 — 2026-09-10
+Lista "Meus vídeos recentes", posição na fila e progresso real do vídeo.
+
+## v0.1.22 — 2026-08-31
+Voz no vídeo: da IA, de graça, ou a sua, gravada no app.
+
+## v0.1.21 — 2026-08-31
+Ajustar os textos depois de ver a prévia e mudar uma frase de cena.
+
+## v0.1.18 a v0.1.20 — 2026-08-30
+Dez cores para os destaques. Botão para salvar o vídeo na galeria. Os prints pararam de se duplicar nela.
+
+## v0.1.14 a v0.1.17 — 2026-08-30
+Duas abas, Execução e Prompts: com o perfil do seu app salvo, a IA faz o vídeo sem você escrever nada. Velocidade e proporção do vídeo.
+
+## v0.1.0 a v0.1.13 — 2026-08-27 a 2026-08-29
+Primeiras versões: enviar mídia, prévia, "outra versão", aprovar e compartilhar. Quatro temas, três idiomas de legenda, ícone e nome próprios.
