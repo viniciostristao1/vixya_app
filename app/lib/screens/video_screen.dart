@@ -8,7 +8,9 @@ import 'package:share_plus/share_plus.dart';
 import 'package:video_player/video_player.dart';
 
 import '../api.dart';
+import '../celular.dart';
 import '../i18n.dart';
+import '../post.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../widgets/pecas.dart';
@@ -20,28 +22,53 @@ import 'new_video_screen.dart';
 class VideoScreen extends StatefulWidget {
   final String id;
   const VideoScreen(this.id, {super.key});
+
+  /// Os vídeos abertos, o de cima por último: tocar no aviso de um que já está aí não abre outro.
+  static final abertos = <String>[];
+
   @override
   State<VideoScreen> createState() => _VideoScreenState();
 }
 
-class _VideoScreenState extends State<VideoScreen> {
+class _VideoScreenState extends State<VideoScreen> with WidgetsBindingObserver {
   Timer? _relogio;
   Map<String, dynamic> _status = {};
   VideoPlayerController? _player;
   String _tocando = ''; // qual arquivo está no player
   String? _erro;
   bool _ocupado = false;
+  bool _avisa = false; // a pessoa deixa o Vixya avisar quando ficar pronto
 
   Job? get _job => Store.job(widget.id);
+
+  /// O servidor escreve e muda o roteiro sozinho? Senão, a pessoa leva o pedido ao Claude.
+  bool get _ia => _status['ia'] == true;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    VideoScreen.abertos.add(widget.id);
+    Celular.olhando(widget.id);
     _perguntar();
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      Celular.olhando(widget.id);
+      _perguntar();
+    } else if (state == AppLifecycleState.paused) {
+      _relogio?.cancel(); // daqui em diante quem pergunta é o aviso
+      Celular.olhando('');
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    VideoScreen.abertos.remove(widget.id);
+    Celular.olhando('');
     _relogio?.cancel();
     _player?.dispose();
     super.dispose();
@@ -62,9 +89,21 @@ class _VideoScreenState extends State<VideoScreen> {
     final j = _job;
     if (j == null) return;
     if (j.temPrevia || j.pronto) unawaited(_carregar(j));
+    if (j.andando) unawaited(_vigiar(j));
     if (j.andando || j.esperaRoteiro || _erro != null) {
       _relogio = Timer(Duration(seconds: j.andando ? 4 : 12), _perguntar);
     }
+  }
+
+  Future<void> _vigiar(Job j, {String espera = ''}) async {
+    final avisa = await Celular.vigiar(j.id, Store.profile(j.projectId)?.name ?? tr('videoAvulso'), espera: espera);
+    if (mounted && avisa != _avisa) setState(() => _avisa = avisa);
+  }
+
+  /// A pessoa vai colar isto na conversa com o Claude; o aviso conta quando ele terminar.
+  Future<void> _levarAoClaude(String pedido) async {
+    await _copiar(pedido, 'copiado');
+    if (_job case final j?) await _vigiar(j, espera: '${j.state}/${j.version}');
   }
 
   /// Baixa a prévia (temporária) ou o vídeo final (fica guardado no app) e põe para tocar.
@@ -103,9 +142,9 @@ class _VideoScreenState extends State<VideoScreen> {
     }
   }
 
-  Future<void> _copiar(String texto) async {
+  Future<void> _copiar(String texto, String aviso) async {
     await Clipboard.setData(ClipboardData(text: texto));
-    if (mounted) avisar(context, tr('copiado'));
+    if (mounted) avisar(context, tr(aviso));
   }
 
   Future<void> _editarCenas() async {
@@ -126,7 +165,7 @@ class _VideoScreenState extends State<VideoScreen> {
       'pedirMudanca',
       (c) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const SizedBox(height: 7),
-          Text(tr('pedirMudancaTexto'), style: const TextStyle(fontSize: 15.5, height: 1.4, color: Cores.suave)),
+          Text(tr(_ia ? 'pedirMudancaIA' : 'pedirMudancaTexto'), style: const TextStyle(fontSize: 15.5, height: 1.4, color: Cores.suave)),
           const SizedBox(height: 15),
           TextField(
             controller: campo,
@@ -137,11 +176,50 @@ class _VideoScreenState extends State<VideoScreen> {
             decoration: InputDecoration(fillColor: Cores.fundoEscuro, hintText: tr('pedirMudancaDica'), hintMaxLines: 2),
           ),
           const SizedBox(height: 16),
-          BotaoGrande(tr('copiarPedido'),
-              icone: Icons.content_copy_rounded, aoTocar: () => Navigator.pop(c, campo.text.trim())),
+          BotaoGrande(tr(_ia ? 'refazerPrevia' : 'copiarPedido'),
+              icone: _ia ? Icons.auto_fix_high_rounded : Icons.content_copy_rounded,
+              aoTocar: () => Navigator.pop(c, campo.text.trim())),
         ]),
     );
-    if (texto != null && texto.isNotEmpty) await _copiar(tr('pedidoMudanca', {'id': widget.id, 'o': texto}));
+    if (texto == null || texto.isEmpty) return;
+    _ia
+        ? await _agir(() => Api.change(widget.id, texto))
+        : await _levarAoClaude(tr('pedidoMudanca', {'id': widget.id, 'o': texto}));
+  }
+
+  /// O texto para publicar: o que a pessoa mudou, ou o que veio com o roteiro.
+  Future<String> _post() async {
+    final j = _job!;
+    if (j.post.isNotEmpty) return j.post;
+    final plano = await Api.getPlan(j.id).onError<ApiError>((_, _) => null);
+    return textoDoPost(plano, Store.profile(j.projectId), j.objective);
+  }
+
+  Future<void> _textoDoPost() async {
+    final antes = await _post();
+    if (!mounted) return;
+    final campo = TextEditingController(text: antes);
+    final copiar = await folha<bool>(
+      context,
+      'textoDoPost',
+      (c) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const SizedBox(height: 7),
+        Text(tr('textoDoPostDica'), style: const TextStyle(fontSize: 15.5, height: 1.4, color: Cores.suave)),
+        const SizedBox(height: 15),
+        TextField(
+          controller: campo,
+          minLines: 6,
+          maxLines: 12,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(fillColor: Cores.fundoEscuro),
+        ),
+        const SizedBox(height: 16),
+        BotaoGrande(tr('copiarTexto'), icone: Icons.content_copy_rounded, aoTocar: () => Navigator.pop(c, true)),
+      ]),
+    );
+    final texto = campo.text.trim();
+    if (_job case final j? when texto != antes) await Store.guardarPost(j, texto);
+    if (copiar == true) await _copiar(texto, 'textoCopiado');
   }
 
   Future<File?> _arquivoFinal() async {
@@ -168,7 +246,14 @@ class _VideoScreenState extends State<VideoScreen> {
 
   Future<void> _compartilhar() async {
     final f = await _arquivoFinal();
-    if (f != null) await Share.shareXFiles([XFile(f.path)]);
+    if (f == null) return;
+    // o Instagram e o TikTok ignoram o texto que vai junto: copiado, é só colar na legenda
+    final texto = await _post();
+    if (texto.isNotEmpty) {
+      await _copiar(texto, 'postCopiado');
+      await Future<void>.delayed(const Duration(milliseconds: 1400)); // a folha do Android cobre o recado
+    }
+    await Share.shareXFiles([XFile(f.path)], text: texto.isEmpty ? null : texto);
   }
 
   Future<void> _apagar() async {
@@ -244,6 +329,20 @@ class _VideoScreenState extends State<VideoScreen> {
       Text(tr('recebiTudo'), style: titulo(34)),
       const SizedBox(height: 9),
       Text(tr('recebiTudoTexto'), style: const TextStyle(fontSize: 16.5, height: 1.4, color: Cores.suave)),
+      if (j.temMotivo(_status))
+        Container(
+          margin: const EdgeInsets.only(top: 18),
+          padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
+          decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(18)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(tr('iaNaoEscreveu', {'m': '${_status['error']}'}), style: const TextStyle(fontSize: 15.5, height: 1.4)),
+            if (_ia)
+              TextButton(
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                  onPressed: _ocupado ? null : () => _agir(() => Api.requestVersion(j.id)),
+                  child: Text(tr('tentarDeNovo'))),
+          ]),
+        ),
       const SizedBox(height: 26),
       passo(Icons.check_rounded, tr('passoEnviado'), tr('passoEnviadoTexto'), feito: true),
       passo(
@@ -259,7 +358,7 @@ class _VideoScreenState extends State<VideoScreen> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('“$pedido”', style: const TextStyle(fontSize: 16.5, height: 1.35, fontWeight: FontWeight.w600)),
             const SizedBox(height: 14),
-            BotaoGrande(tr('copiarPedido'), icone: Icons.content_copy_rounded, aoTocar: () => _copiar(pedido)),
+            BotaoGrande(tr('copiarPedido'), icone: Icons.content_copy_rounded, aoTocar: () => _levarAoClaude(pedido)),
           ]),
         ),
       ),
@@ -270,11 +369,13 @@ class _VideoScreenState extends State<VideoScreen> {
   Widget _montando(Job j, AppProfile? app) {
     final posicao = (_status['queue_position'] as num?)?.toInt() ?? 0;
     final pct = (_status['progress'] as num?)?.toInt() ?? 0;
+    final podeFechar = tr(_avisa ? 'podeFechar' : 'podeFecharSemAviso');
     final (t, s) = switch (j.state) {
       'QUEUED' when _status['wait_reason'] != null => (tr('naFila'), tr('esperandoServidor')),
-      'QUEUED' => (tr('naFila'), posicao > 1 ? tr('naFilaPosicao', {'pos': '$posicao'}) : tr('podeFechar')),
-      'RENDERING' => (tr('montando'), tr('podeFechar')),
-      _ => (tr('olhandoTelas'), tr('podeFechar')),
+      'QUEUED' => (tr('naFila'), posicao > 1 ? tr('naFilaPosicao', {'pos': '$posicao'}) : podeFechar),
+      'RENDERING' => (tr('montando'), podeFechar),
+      'PLANNING' => (tr('escrevendoRoteiro'), podeFechar),
+      _ => (tr('olhandoTelas'), podeFechar),
     };
     return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
       Cover(job: j, cor: app?.cores ?? '', width: 172),
@@ -332,16 +433,18 @@ class _VideoScreenState extends State<VideoScreen> {
           ),
         ),
       ),
-      if (_erro != null)
+      if (_erro ?? (j.temMotivo(_status) ? tr('mudancaFalhou', {'m': '${_status['error']}'}) : null) case final aviso?)
         Padding(
             padding: const EdgeInsets.only(top: 10),
-            child: Text(_erro!, style: const TextStyle(fontSize: 14.5, color: Cores.erro))),
+            child: Text(aviso, style: const TextStyle(fontSize: 14.5, color: Cores.erro))),
       const SizedBox(height: 16),
       if (j.pronto) ...[
         BotaoGrande(tr('salvarGaleria'), icone: Icons.download_rounded, aoTocar: _salvarNaGaleria),
         const SizedBox(height: 10),
-        SizedBox(
-            width: double.infinity, child: BotaoSecundario(tr('compartilhar'), Icons.share_rounded, _compartilhar)),
+        Row(spacing: 10, children: [
+          Expanded(child: BotaoSecundario(tr('textoDoPost'), Icons.short_text_rounded, _textoDoPost)),
+          Expanded(child: BotaoSecundario(tr('compartilhar'), Icons.share_rounded, _compartilhar)),
+        ]),
       ] else ...[
         BotaoGrande(tr('gostei'),
             icone: Icons.check_rounded,

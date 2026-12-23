@@ -14,6 +14,7 @@ import '../widgets/pecas.dart';
 import '../widgets/quadro_de.dart';
 import 'apps_screen.dart';
 import 'cut_screen.dart';
+import 'gravar_sheet.dart';
 import 'jeito_sheet.dart';
 import 'video_screen.dart';
 
@@ -34,6 +35,7 @@ class _NewVideoScreenState extends State<NewVideoScreen> {
   File? _voz;
   Jeito _jeito = Store.jeito.copy();
   (String, double)? _andamento; // o que está fazendo e quanto já fez
+  final _instalados = Celular.apps(); // já pedidos: "Gravar agora" responde na hora
 
   // o que vai para o servidor fica aqui: a galeria não olha esta pasta, então nada se duplica
   late final _pasta = Directory('${Store.envios.path}/novo_${DateTime.now().millisecondsSinceEpoch}');
@@ -61,6 +63,23 @@ class _NewVideoScreenState extends State<NewVideoScreen> {
       }
       if (!mounted) return;
       setState(() {});
+    }
+  }
+
+  /// Abre o app da pessoa e grava enquanto ela usa. Ao voltar para cá, a gravação já está pronta e aparada.
+  Future<void> _gravarTela() async {
+    final pacote = await prepararGravacao(context, widget.app, _instalados);
+    if (pacote == null || !mounted) return;
+    try {
+      // na pasta temporária: só o que for aparado e reduzido vai junto com o vídeo
+      final r = await Celular.gravarTela(pacote, File('${Store.temp}/tela_${DateTime.now().millisecondsSinceEpoch}.mp4'));
+      if (r == null) return; // não deu a permissão
+      final p = Projeto.daTela(await Motor.atual.abrir(r.$1.path, tr('gravacao')), r.$2);
+      if (!mounted) return;
+      setState(() => _gravacao = p);
+      avisar(context, tr('gravouTela'));
+    } on Object {
+      if (mounted) avisar(context, tr('gravacaoFalhou'));
     }
   }
 
@@ -143,20 +162,25 @@ class _NewVideoScreenState extends State<NewVideoScreen> {
     }
   }
 
-  Widget _adicionar(IconData icone, String texto, {required bool video}) => Material(
+  Widget _adicionar(IconData icone, String texto, Future<void> Function() acao, {Color cor = Cores.destaque}) => Material(
         color: Colors.transparent,
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12), side: const BorderSide(color: Cores.suave, width: 1.6)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () async => _usar(await Celular.escolher(video: video, varios: !video)),
+          onTap: acao,
           child: SizedBox(
-            width: 84,
+            width: 92,
             height: Miniatura.altura,
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(icone, color: Cores.destaque, size: 28),
+              Icon(icone, color: cor, size: 28),
               const SizedBox(height: 7),
-              Text(texto, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Text(texto,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 13.5, height: 1.25, fontWeight: FontWeight.w600)),
+              ),
             ]),
           ),
         ),
@@ -239,11 +263,14 @@ class _NewVideoScreenState extends State<NewVideoScreen> {
                     aoTocar: _aparar,
                     child: QuadroDe(p.trechos.first.fonte, p.trechos.first.ini),
                   ),
-                ] else
-                  _adicionar(Icons.videocam_rounded, tr('gravacao'), video: true),
+                ] else ...[
+                  _adicionar(Icons.fiber_manual_record_rounded, tr('gravarAgora'), _gravarTela, cor: Cores.erro),
+                  _adicionar(Icons.video_library_rounded, tr('videoGaleria'), () async => _usar(await Celular.escolher())),
+                ],
                 for (final f in _prints)
                   Miniatura(aoTirar: () => setState(() => _prints.remove(f)), child: imagemLocal(f)),
-                _adicionar(Icons.add_photo_alternate_rounded, tr('prints'), video: false),
+                _adicionar(Icons.add_photo_alternate_rounded, tr('prints'),
+                    () async => _usar(await Celular.escolher(video: false, varios: true))),
               ]),
             ),
             if (_gravacao != null)

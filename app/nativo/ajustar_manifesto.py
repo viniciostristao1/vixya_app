@@ -20,6 +20,11 @@ for permissao, extra in {
     "INTERNET": {},
     "RECORD_AUDIO": {},                                # gravar a própria voz
     "WRITE_EXTERNAL_STORAGE": {"maxSdkVersion": "29"},  # galeria, só no Android antigo
+    "FOREGROUND_SERVICE": {},
+    "FOREGROUND_SERVICE_MEDIA_PROJECTION": {},         # gravar a tela de outro app
+    "FOREGROUND_SERVICE_DATA_SYNC": {},                # perguntar pelo vídeo com o app fechado
+    "WAKE_LOCK": {},                                   # ... e com a tela apagada
+    "POST_NOTIFICATIONS": {},                          # "sua prévia está pronta"
 }.items():
     nome = f"android.permission.{permissao}"
     if all(p.get(attr("name")) != nome for p in raiz.findall("uses-permission")):
@@ -40,6 +45,17 @@ for acao in ("SEND", "SEND_MULTIPLE"):
     ET.SubElement(filtro, "category", {attr("name"): "android.intent.category.DEFAULT"})
     for tipo in ("video/*", "image/*"):
         ET.SubElement(filtro, "data", {attr("mimeType"): tipo})
+
+for servico, tipo in {".Gravador": "mediaProjection", ".Vigia": "dataSync"}.items():
+    ET.SubElement(app, "service", {attr("name"): servico, attr("exported"): "false", attr("foregroundServiceType"): tipo})
+
+# ver os apps com ícone na tela inicial: é a lista de "qual app vamos gravar?"
+consultas = raiz.find("queries")
+if consultas is None:
+    consultas = ET.SubElement(raiz, "queries")
+consulta = ET.SubElement(consultas, "intent")
+ET.SubElement(consulta, "action", {attr("name"): "android.intent.action.MAIN"})
+ET.SubElement(consulta, "category", {attr("name"): "android.intent.category.LAUNCHER"})
 
 ET.indent(arvore, "    ")
 arvore.write(arquivo, encoding="utf-8", xml_declaration=True)

@@ -9,6 +9,7 @@ import 'apps_screen.dart';
 import 'cut_tab.dart';
 import 'new_video_screen.dart';
 import 'settings_screen.dart';
+import 'video_screen.dart';
 import 'videos_screen.dart';
 
 /// As abas. Ao voltar para o app, busca no servidor o que andou enquanto ele esteve fechado.
@@ -27,19 +28,34 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     Store.sync();
     Celular.recebidos.addListener(_receber);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _receber()); // o app pode ter sido aberto por um "Compartilhar"
+    Celular.tocado.addListener(_abrirTocado);
+    // o app pode ter sido aberto por um "Compartilhar" ou por um aviso
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _receber();
+      _abrirTocado();
+    });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     Celular.recebidos.removeListener(_receber);
+    Celular.tocado.removeListener(_abrirTocado);
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) Store.sync();
+  }
+
+  /// A pessoa tocou no aviso de um vídeo: vai direto a ele, de onde quer que o app esteja.
+  void _abrirTocado() {
+    final id = Celular.tocado.value;
+    if (id == null || !mounted) return;
+    Celular.tocado.value = null;
+    // por cima do que estiver aberto: voltar devolve a pessoa ao que ela fazia
+    if (Store.job(id) != null && VideoScreen.abertos.lastOrNull != id) abrir<void>(context, VideoScreen(id));
   }
 
   /// Chegou algo da galeria ou de outro app: pergunta o que fazer com ele.

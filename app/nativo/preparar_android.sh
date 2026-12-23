@@ -10,7 +10,8 @@ rm -f test/widget_test.dart # exemplo que o create deixa
 sed -i -E 's/compileSdk *= *flutter\.compileSdkVersion/compileSdk = 36/; s/minSdk *= *flutter\.minSdkVersion/minSdk = 24/' \
   android/app/build.gradle.kts
 python3 nativo/ajustar_manifesto.py android/app/src/main/AndroidManifest.xml
-cp nativo/MainActivity.kt android/app/src/main/kotlin/com/vinyapps/vixya_app/MainActivity.kt
+cp nativo/*.kt android/app/src/main/kotlin/com/vinyapps/vixya_app/
+cp nativo/ic_aviso.xml android/app/src/main/res/drawable/
 
 flutter pub get
 # alguns pacotes fixam compileSdk baixo (file_picker chegou a 34): força 36 em todos

@@ -7,9 +7,10 @@ import '../i18n.dart';
 import '../store.dart';
 import '../theme.dart';
 
+/// Um recado embaixo, pelo tempo de ler: ele fica por cima dos botões.
 void avisar(BuildContext context, String texto) => ScaffoldMessenger.of(context)
   ..hideCurrentSnackBar()
-  ..showSnackBar(SnackBar(content: Text(texto)));
+  ..showSnackBar(SnackBar(content: Text(texto), duration: Duration(milliseconds: 1200 + 55 * texto.length)));
 
 Future<bool> confirmar(BuildContext context, String pergunta, String acao) async =>
     await showDialog<bool>(

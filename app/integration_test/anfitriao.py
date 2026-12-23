@@ -2,17 +2,25 @@
 """O computador onde o emulador roda, visto pelo app em http://10.0.2.2:8123.
 
 Entrega os vídeos de teste, guarda o que o app devolve, fotografa a tela e compartilha um vídeo
-com o app do jeito que a galeria faria.
+com o app do jeito que a galeria faria. Também toca na tela fora do app, pelo texto, e faz o papel
+do servidor do Vixya com um vídeo só, que fica no estado que o teste mandar.
 """
 import http.server
+import json
 import pathlib
 import re
+import shlex
 import subprocess
 import sys
+import time
 import urllib.parse
+import xml.etree.ElementTree as ET
 
 MIDIA, SAIDA = map(pathlib.Path, sys.argv[1:3])
 SAIDA.mkdir(exist_ok=True)
+VIDEO = {"id": "v9", "state": "RENDERING", "progress": 40, "version": 1, "phase": "preview", "error": None, "ia": True,
+         "files": True, "video_duration": 12.0, "objective": "", "project_id": "p1", "queue_position": 0,
+         "created_at": "2026-12-24T12:00:00+00:00"}
 
 
 def adb(*args: str) -> bytes:
@@ -33,6 +41,29 @@ def compartilhar(nome: str) -> str:
                "--grant-read-uri-permission", "-n", "com.vinyapps.vixya_app/.MainActivity").decode()
 
 
+def tocar(textos: str, tocando: bool = True) -> str:
+    """Toca no que estiver escrito assim na tela, de qualquer app. Aceita alternativas: "Start now|Start"."""
+    vistos: list[str] = []
+    for _ in range(8):
+        adb("shell", "rm", "-f", "/sdcard/tela.xml")
+        adb("shell", "uiautomator", "dump", "/sdcard/tela.xml")
+        try:
+            nos = list(ET.fromstring(adb("shell", "cat", "/sdcard/tela.xml")).iter("node"))
+        except ET.ParseError:                     # a tela ainda está se mexendo
+            nos = []
+        achados = [(n.get("text") or n.get("content-desc") or "", n.get("bounds", "")) for n in nos]
+        vistos = [t for t, _ in achados if t]
+        for quero in textos.split("|"):
+            for t, onde in achados:
+                if t.strip() == quero:
+                    x1, y1, x2, y2 = map(int, re.findall(r"\d+", onde))
+                    if tocando:
+                        adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+                    return f"ok: {t}"
+        time.sleep(1.5)
+    return f"não achei {textos!r}; na tela: {vistos}"
+
+
 class Pedido(http.server.BaseHTTPRequestHandler):
     def _responder(self, corpo: bytes, codigo: int = 200) -> None:
         self.send_response(codigo)
@@ -42,12 +73,24 @@ class Pedido(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         u = urllib.parse.urlparse(self.path)
-        nome = pathlib.Path(urllib.parse.unquote(u.query or u.path)).name
+        pedido = urllib.parse.unquote(u.query)
+        nome = pathlib.Path(pedido or urllib.parse.unquote(u.path)).name
         if u.path == "/foto":
             (SAIDA / f"{nome}.png").write_bytes(adb("exec-out", "screencap", "-p"))
             self._responder(b"ok")
         elif u.path == "/compartilhar":
             self._responder(compartilhar(nome).encode())
+        elif u.path == "/adb":
+            self._responder(adb(*shlex.split(pedido)))
+        elif u.path in ("/tocar", "/tem"):
+            self._responder(tocar(pedido, tocando=u.path == "/tocar").encode())
+        elif u.path == "/estado":
+            VIDEO["state"] = pedido
+            self._responder(b"ok")
+        elif u.path == "/jobs/v9":
+            self._responder(json.dumps(VIDEO).encode())
+        elif u.path == "/jobs/v9/preview":
+            self._responder((SAIDA / "enviada_gravacao.mp4").read_bytes())
         elif u.path == "/galeria":
             self._responder(adb("shell", "content", "query", "--uri", "content://media/external/video/media",
                                 "--projection", "_display_name:relative_path:duration:width:height"))
@@ -55,6 +98,16 @@ class Pedido(http.server.BaseHTTPRequestHandler):
             self._responder((MIDIA / nome).read_bytes())
         else:
             self._responder(b"", 404)
+
+    def do_POST(self) -> None:
+        """O envio do app: guarda os arquivos e responde como o servidor."""
+        corpo = self.rfile.read(int(self.headers["Content-Length"]))
+        limite = b"--" + self.headers["Content-Type"].split("boundary=")[1].strip('"').encode()
+        for parte in corpo.split(limite)[1:-1]:
+            cabeca, _, dados = parte.partition(b"\r\n\r\n")
+            if m := re.search(rb'filename="([^"]+)"', cabeca):
+                (SAIDA / f"enviada_{m[1].decode()}").write_bytes(dados[:-2])
+        self._responder(b'{"job": "v9", "state": "QUEUED"}')
 
     def do_PUT(self) -> None:
         nome = pathlib.Path(urllib.parse.unquote(self.path)).name

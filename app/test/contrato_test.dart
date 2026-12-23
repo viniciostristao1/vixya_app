@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vixya_app/api.dart';
 import 'package:vixya_app/config.dart';
+import 'package:vixya_app/post.dart';
 import 'package:vixya_app/roteiro.dart';
 import 'package:vixya_app/store.dart';
 
@@ -41,7 +42,11 @@ void main() {
       throw StateError('não chegou a $estado: ${Store.job(id)!.state}');
     }
 
-    expect((await esperar('WAITING_SCRIPT')).esperaRoteiro, isTrue);
+    // a IA do servidor não escreveu: o vídeo espera o roteiro, com o motivo
+    expect((await Api.health())['ia'], isTrue);
+    final parado = await esperar('WAITING_SCRIPT');
+    final s = await Api.status(id);
+    expect((parado.esperaRoteiro, s['ia'], parado.temMotivo(s)), (true, true, true));
     await Api.requestVersion(id, plan: {
       'duration': 5,
       'look': 'warm',
@@ -64,6 +69,13 @@ void main() {
     expect((await esperar('WAITING_APPROVAL')).version, 3);
     final p = (await Api.getPlan(id))!;
     expect((p['duration'], p['look'], (p['voice_segments'] as List).length), (7.5, 'warm', 2));
+    // "Pedir mudança": ela refaz o roteiro; se não consegue, volta a prévia de antes, com o motivo
+    await Api.change(id, 'Mais curto');
+    expect((await esperar('WAITING_APPROVAL')).version, 4);
+    expect(textoDoPost(await Api.getPlan(id), null, ''), 'Mais curto');
+    await Api.change(id, 'impossível');
+    final igual = await esperar('WAITING_APPROVAL');
+    expect((igual.version, igual.temMotivo(await Api.status(id))), (4, true));
     await Api.approve(id);
     final pronto = await esperar('COMPLETED');
     final video = await Api.download('/jobs/$id/video', Store.videoFile(id));

@@ -17,6 +17,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final _endereco = TextEditingController(text: Config.backendUrl);
   final _codigo = TextEditingController(text: Config.token);
   bool? _conectado; // null = verificando
+  bool _ia = false; // o servidor escreve o roteiro sozinho?
   bool _avancado = false;
 
   @override
@@ -36,7 +37,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() => _conectado = null);
     var ok = true;
     try {
-      await Api.health();
+      _ia = (await Api.health())['ia'] == true;
     } on ApiError {
       ok = false;
     }
@@ -73,7 +74,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _bloco('comoFunciona', [
             for (final (i, t) in [
               (Icons.videocam_rounded, 'como1'),
-              (Icons.edit_note_rounded, 'como2'),
+              (Icons.edit_note_rounded, _ia ? 'como2IA' : 'como2'),
               (Icons.check_circle_rounded, 'como3'),
             ])
               Padding(

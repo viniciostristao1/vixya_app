@@ -28,21 +28,28 @@ final capas = Platform.environment['CAPAS'];
 /// O que o app mandou ao servidor, por endereço.
 final mandado = <String, String>{};
 
+/// O que o servidor sabe: se escreve o roteiro sozinho, por que um vídeo parou e o plano de cada um.
+bool ia = false;
+final motivos = <String, String>{};
+final planos = <String, Map<String, dynamic>>{};
+
 /// Servidor de mentira: responde o estado de cada vídeo e recusa o resto como faria sem arquivo.
 http.Client servidor() => MockClient((r) async {
       final caminho = r.url.path;
       final m = RegExp(r'^/jobs/(\w+)$').firstMatch(caminho);
       Object? corpo;
-      if (caminho == '/health') corpo = {'disk_free_gb': 11};
+      if (caminho == '/health') corpo = {'disk_free_gb': 11, 'ia': ia};
       if (caminho == '/jobs') corpo = r.method == 'POST' ? {'job': 'zz1'} : [for (final j in Store.jobs.value) _job(j)];
       if (r.method == 'POST') mandado[caminho] = utf8.decode(r.bodyBytes, allowMalformed: true);
-      if (caminho.endsWith('/version')) corpo = {'state': 'QUEUED'};
+      if (caminho.endsWith('/version') || caminho.endsWith('/change')) corpo = {'state': 'QUEUED'};
+      if (caminho.endsWith('/plan')) corpo = {'plan': planos[caminho.split('/')[2]]};
       if (m != null) {
         corpo = {
           ..._job(Store.job(m.group(1)!)!),
           'progress': 64,
           'queue_position': 1,
-          'error': 'Os arquivos deste vídeo já venceram; envie de novo.',
+          'ia': ia,
+          'error': motivos[m.group(1)],
         };
       }
       return corpo == null
@@ -210,6 +217,12 @@ class VideoFalso extends VideoPlayerPlatform {
 /// O que o Android responderia. [escolhas] é o que a pessoa "tocou" na galeria.
 final naGaleria = <String>[]; // o que foi salvo
 List<Map<String, String>> escolhas = [];
+List<Map<String, Object>> instalados = [];
+Object? telaGravada; // a resposta de "gravar a tela": o arquivo, null (não deixou) ou o erro
+final pedidosAoAndroid = <MethodCall>[];
+String? copiado; // o que está na área de transferência
+
+Map<String, Object> instalado(String nome, String pacote) => {'nome': nome, 'pacote': pacote, 'icone': _quadro(gravacao, 0)};
 Map<String, String> midia(Fonte f) => {'uri': f.uri, 'nome': f.nome, 'tipo': 'video/mp4'};
 const print1 = {'uri': 'content://print', 'nome': 'Screenshot.jpg', 'tipo': 'image/jpeg'};
 
@@ -224,11 +237,30 @@ void apoiar() {
     VideoPlayerPlatform.instance = VideoFalso();
     naGaleria.clear();
     escolhas = [];
+    ia = false;
+    motivos
+      ..clear()
+      ..['d1'] = 'Os arquivos deste vídeo já venceram; envie de novo.';
+    planos.clear();
+    mandado.clear();
+    pedidosAoAndroid.clear();
+    instalados = [instalado('Agenda', 'org.agenda'), instalado('Save List', 'com.vinyapps.lista'), instalado('Zap', 'org.zap')];
+    telaGravada = {'caminho': '/tmp/tela_1_gravacao.mp4', 'util': 1.6};
+    copiado = null;
     Celular.recebidos.value = const [];
+    Celular.tocado.value = null;
     final m = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    m.setMockMethodCallHandler(SystemChannels.platform, (c) async {
+      if (c.method == 'Clipboard.setData') copiado = (c.arguments as Map)['text'] as String;
+      return null;
+    });
     m.setMockMethodCallHandler(Celular.canal, (c) async {
+      pedidosAoAndroid.add(c);
       if (c.method == 'escolher') return escolhas;
       if (c.method == 'recebidos') return <Object?>[];
+      if (c.method == 'apps') return instalados;
+      if (c.method == 'vigiar') return true;
+      if (c.method == 'gravarTela') return telaGravada is PlatformException ? throw telaGravada! : telaGravada;
       if (c.method == 'copiar') {
         final f = File((c.arguments as Map)['destino'] as String)..parent.createSync(recursive: true);
         f.writeAsBytesSync(_quadro(gravacao, 0));

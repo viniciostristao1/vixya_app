@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vixya_app/celular.dart';
@@ -107,11 +106,6 @@ void main() {
 
   teste('o pedido copiado leva o app e o número do vídeo', (t) async {
     await preparar();
-    String? copiado;
-    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (c) async {
-      if (c.method == 'Clipboard.setData') copiado = (c.arguments as Map)['text'] as String;
-      return null;
-    });
     await mostrar(t, const VideoScreen('b1'));
     await t.tap(find.text('Copiar o pedido'));
     await t.pump();

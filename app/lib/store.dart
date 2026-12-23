@@ -22,6 +22,7 @@ class AppProfile {
   String cta;
   String cores; // "#RRGGBB"
   String icone; // arquivo escolhido na galeria, dentro da pasta do app; vazio = automático
+  String pacote; // o app instalado neste celular que o Vixya abre para gravar; vazio = procurar pelo nome
 
   AppProfile({
     this.projectId = '',
@@ -33,6 +34,7 @@ class AppProfile {
     this.cta = '',
     this.cores = '',
     this.icone = '',
+    this.pacote = '',
   });
 
   /// O que o servidor recebe (e devolve em `profile`).
@@ -46,7 +48,7 @@ class AppProfile {
         'cores': cores,
       };
 
-  Map<String, dynamic> toJson() => {...campos, 'projectId': projectId, 'icone': icone};
+  Map<String, dynamic> toJson() => {...campos, 'projectId': projectId, 'icone': icone, 'pacote': pacote};
 
   factory AppProfile.fromJson(Map<String, dynamic> j) => AppProfile(
         projectId: _s(j['projectId']),
@@ -58,6 +60,7 @@ class AppProfile {
         cta: _s(j['cta']),
         cores: _s(j['cores']),
         icone: _s(j['icone']),
+        pacote: _s(j['pacote']),
       );
 
   /// Nome (já traduzido) de cada coisa que o roteiro usa, e se está preenchida.
@@ -80,6 +83,7 @@ class Job {
   int version;
   double? duration;
   bool files; // o servidor ainda tem os arquivos
+  String post = ''; // o texto para publicar, do jeito que a pessoa deixou
 
   Job({
     required this.id,
@@ -97,7 +101,9 @@ class Job {
         createdAt: (DateTime.tryParse(_s(j['createdAt'] ?? j['created_at'])) ?? DateTime(2026)).toUtc(),
         projectId: _s(j['projectId']),
         objective: _s(j['objective']),
-      )..update(j);
+      )
+        ..post = _s(j['post'])
+        ..update(j);
 
   /// Traz o que mudou no servidor (ou no que estava salvo). Campo ausente fica como está.
   void update(Map<String, dynamic> j) {
@@ -118,12 +124,16 @@ class Job {
         'version': version,
         'video_duration': duration,
         'files': files,
+        'post': post,
       };
 
   bool get andando => const {'QUEUED', 'ANALYZING', 'PLANNING', 'RENDERING'}.contains(state);
   bool get esperaRoteiro => state == 'WAITING_SCRIPT';
   bool get temPrevia => state == 'WAITING_APPROVAL';
   bool get pronto => state == 'COMPLETED';
+
+  /// O servidor contou por que parou aqui: a IA não escreveu o roteiro, ou não conseguiu fazer a mudança pedida.
+  bool temMotivo(Map<String, dynamic> status) => (temPrevia || esperaRoteiro) && _s(status['error']).isNotEmpty;
 }
 
 /// O que a pessoa escolheu em "Jeito do vídeo". Fica guardado para o próximo.
@@ -334,6 +344,11 @@ class Store {
     jobs.value = [...jobs.value];
   }
 
+  static Future<void> guardarPost(Job j, String texto) {
+    j.post = texto;
+    return _saveJobs();
+  }
+
   /// Atualiza um vídeo com a resposta de `/jobs/{id}`.
   static Future<Job?> applyStatus(String id, Map<String, dynamic> s) async {
     final j = job(id);
@@ -421,6 +436,12 @@ class Store {
     i >= 0 ? lista[i] = p : lista.add(p);
     profiles.value = lista;
     await _saveProfiles();
+  }
+
+  /// Qual app instalado é este: só interessa a este celular, então não vai ao servidor.
+  static Future<void> lembrarPacote(AppProfile p, String pacote) {
+    p.pacote = pacote;
+    return _saveProfiles();
   }
 
   static Future<void> removeProfile(String projectId) async {

@@ -105,6 +105,9 @@ class Api {
   static Future<void> requestVersion(String id, {Map<String, dynamic>? plan}) =>
       _post('/jobs/$id/version', plan == null ? const {} : {'plan': jsonEncode(plan)});
 
+  /// Pede à IA do servidor para mudar a prévia, com as palavras da pessoa.
+  static Future<void> change(String id, String texto) => _post('/jobs/$id/change', {'text': texto});
+
   /// Roteiro atual do vídeo, ou null se ainda não há.
   static Future<Map<String, dynamic>?> getPlan(String id) async =>
       (_json(await _get('/jobs/$id/plan')) as Map<String, dynamic>)['plan'] as Map<String, dynamic>?;

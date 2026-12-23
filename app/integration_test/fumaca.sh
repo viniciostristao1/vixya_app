@@ -29,4 +29,30 @@ done
 curl -s "$pc/foto?release3_salvo"
 cat saida/release_galeria.txt
 grep -q 'Vixya/' saida/release_galeria.txt
+
+# Gravar a tela, com a pergunta do Android de verdade. Aqui se toca pelo texto.
+pedir() { curl -s "$pc/$1?$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$2")"; echo; }
+adb shell am force-stop com.vinyapps.vixya_app
+adb shell monkey -p com.vinyapps.vixya_app -c android.intent.category.LAUNCHER 1 >/dev/null
+sleep 10
+pedir tocar 'Fazer um vídeo sem app'
+pedir tocar 'Gravar agora'
+sleep 4
+pedir foto release4_qual_app
+pedir tocar 'Procurar app'
+adb shell input text sett
+sleep 2
+pedir tocar 'Settings'
+sleep 2
+pedir tocar 'Começar a gravar'
+sleep 5
+pedir foto release5_pergunta
+pedir tocar 'Start now|Start|Start recording'
+sleep 8
+pedir foto release6_gravando
+adb shell am start -n com.vinyapps.vixya_app/.MainActivity
+sleep 8
+pedir foto release7_gravou
+pedir tem 'Aparar a gravação' | tee saida/release_gravou.txt
+grep -q '^ok' saida/release_gravou.txt
 echo "release: ok"

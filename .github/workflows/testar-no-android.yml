@@ -1,7 +1,8 @@
 name: Testar no Android
 
-# Roda o app num Android emulado: corta vídeos de verdade, recebe um "Compartilhar" e fotografa as
-# telas. Só em ramo teste/*, então nunca mexe no APK publicado. Sai no artefato "android".
+# Roda o app num Android emulado: corta vídeos de verdade, recebe um "Compartilhar", grava outro app,
+# avisa e fotografa as telas. Só em ramo teste/*, então nunca mexe no APK publicado. Um Android 14 e
+# um 16 (gravar a tela e avisar mudam a cada versão): artefatos "android-34" e "android-36".
 on:
   push:
     branches: ['teste/**']
@@ -21,6 +22,10 @@ jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 36]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -53,7 +58,7 @@ jobs:
       - name: Rodar no emulador
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: pixel_7
@@ -65,5 +70,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: android
+          name: android-${{ matrix.api }}
           path: saida/
