@@ -45,14 +45,20 @@ void main() {
     await http.put(Uri.parse('$_pc/$nome.mp4'), body: await f.readAsBytes());
     expect(pronto.duracao, closeTo(p.duracaoFinal, .15));
     expect(pronto.tamanho, tamanho);
+    expect(pronto.som, p.som ? 'audio/mp4a-latm' : '');
     expect(andou, isNotEmpty);
     f.deleteSync();
   }
 
   testWidgets('abre o que o celular tem', (_) async {
-    expect((baixado.duracao, baixado.tamanho), (closeTo(60, .1), const Size(1280, 720)));
-    expect((tela.duracao, tela.tamanho), (closeTo(10, .1), const Size(1080, 2400)));
-    expect((webm.duracao, webm.tamanho), (closeTo(10, .1), const Size(640, 360)));
+    for (final (f, dur, tamanho, som) in [
+      (baixado, 60, const Size(1280, 720), 'audio/mp4a-latm'),
+      (tela, 10, const Size(1080, 2400), 'audio/mp4a-latm'),
+      (webm, 10, const Size(640, 360), 'audio/opus'),
+    ]) {
+      expect(f.duracao, closeTo(dur, .1));
+      expect((f.tamanho, f.som), (tamanho, som));
+    }
     await expectLater(motor.abrir('${pasta.path}/nada.mp4', 'nada'), throwsA(isA<MotorErro>()));
   });
 
@@ -95,11 +101,16 @@ void main() {
   });
 
   testWidgets('webm vira mp4', (_) async {
-    await montar('6_webm', Projeto([Trecho(webm, 3.3, 6.3)]), const Size(640, 360));
+    await montar('6_webm', Projeto([Trecho(webm, 3.3, 6.3), Trecho(webm, 8, 9)], velocidade: 1.25), const Size(640, 360));
   });
 
   testWidgets('gravação de tela preparada para o servidor', (_) async {
-    await montar('7_envio', Projeto([Trecho(tela, 0, 3), Trecho(tela, 6, 9)]), const Size(1080, 2400), saida: Saida.envio);
+    await montar('7_envio', Projeto([Trecho(tela, 0, 3), Trecho(tela, 6, 9)]), const Size(864, 1920), saida: Saida.envio);
+  });
+
+  testWidgets('aparelho que não monta neste tamanho: sai menor, em vez de falhar', (_) async {
+    // o codificador do emulador não passa de 2048 pixels, e esta gravação tem 2400
+    await montar('9_menor', Projeto([Trecho(tela, 0, 2), Trecho(tela, 6, 8)]), const Size(576, 1280));
   });
 
   testWidgets('parar no meio', (_) async {

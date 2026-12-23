@@ -1,0 +1,89 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:integration_test/integration_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:vixya_app/celular.dart';
+import 'package:vixya_app/config.dart';
+import 'package:vixya_app/corte/fita.dart';
+import 'package:vixya_app/main.dart';
+import 'package:vixya_app/store.dart';
+
+const _pc = 'http://10.0.2.2:8123';
+
+/// O app inteiro num Android de verdade: recebe um vídeo, corta e salva na galeria. O computador
+/// (`anfitriao.py`) compartilha o vídeo, fotografa a tela e olha a galeria.
+void main() {
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
+
+  testWidgets('do compartilhar até a galeria', (t) async {
+    SharedPreferences.setMockInitialValues({
+      'vixya_profiles': '[{"projectId":"p1","name":"Save List","descricao":"Lista","cores":"#F59E18"}]',
+    });
+    Config.backendUrl = _pc; // sem servidor do Vixya aqui: o corte não precisa dele
+    await Store.load();
+    await Celular.ligar();
+    await t.pumpWidget(const VixyaApp());
+
+    Future<void> esperar(Finder f, {int segundos = 30}) async {
+      for (var i = 0; i < segundos * 5 && f.evaluate().isEmpty; i++) {
+        await t.pump(const Duration(milliseconds: 200));
+      }
+      expect(f, findsWidgets);
+      await t.pump(const Duration(milliseconds: 700));
+    }
+
+    Future<void> foto(String nome) => http.get(Uri.parse('$_pc/foto?$nome'));
+    String agulha() => t
+        .widget<Text>(find.byWidgetPredicate((w) => w is Text && RegExp(r'^\d+:\d\d,\d$').hasMatch(w.data ?? '')))
+        .data!;
+
+    await foto('tela1_inicio');
+    await http.get(Uri.parse('$_pc/compartilhar?baixado.mp4'));
+    await esperar(find.text('O que fazer com ele?'));
+    await foto('tela2_recebido');
+    await t.tap(find.text('Cortar um vídeo'));
+    await esperar(find.text('Dividir'));
+    await t.pump(const Duration(seconds: 4)); // miniaturas
+    await foto('tela3_cortador');
+
+    await t.timedDrag(find.byType(Fita), const Offset(-260, 0), const Duration(milliseconds: 900));
+    await t.pump(const Duration(seconds: 4));
+    final parou = agulha();
+    expect(parou, isNot('0:00,0'));
+    await foto('tela4_arrastou');
+
+    await t.tap(find.byIcon(Icons.play_arrow_rounded));
+    await t.pump(const Duration(seconds: 4));
+    expect(agulha(), isNot(parou), reason: 'o vídeo não andou');
+    await t.tap(find.byIcon(Icons.pause_rounded));
+    await t.pump(const Duration(milliseconds: 500));
+
+    await t.tap(find.text('Começa aqui'));
+    await t.pump(const Duration(milliseconds: 800));
+    await t.timedDrag(find.byType(Fita), const Offset(-60, 0), const Duration(milliseconds: 600));
+    await t.pump(const Duration(seconds: 1));
+    await t.tap(find.text('Termina aqui'));
+    await t.pump(const Duration(seconds: 1));
+    await t.tap(find.text('Formato'));
+    await esperar(find.text('Em pé'));
+    await t.tap(find.text('Em pé'));
+    await t.pump(const Duration(seconds: 1));
+    await t.tap(find.text('Mostrar inteiro'));
+    await t.pump(const Duration(seconds: 2));
+    await foto('tela5_formato');
+    await t.tapAt(const Offset(200, 120));
+    await t.pump(const Duration(seconds: 1));
+
+    await t.tap(find.text('Salvar'));
+    await esperar(find.text('Salvar na galeria'));
+    await t.tap(find.text('Salvar na galeria'));
+    await t.pump(const Duration(seconds: 3));
+    await foto('tela6_salvando');
+    await esperar(find.text('Salvo na galeria'), segundos: 400);
+    await foto('tela7_salvo');
+    final galeria = (await http.get(Uri.parse('$_pc/galeria'))).body;
+    expect(galeria, contains('Vixya'), reason: galeria);
+  }, timeout: const Timeout(Duration(minutes: 12)));
+}

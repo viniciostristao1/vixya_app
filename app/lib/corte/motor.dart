@@ -4,20 +4,24 @@ import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 
+import '../celular.dart';
 import 'moldura.dart';
 import 'projeto.dart';
 
-/// Para onde vai o vídeo: o lado menor em pixels, os quadros por segundo e o peso, no máximo.
+/// Para onde vai o vídeo: os limites dos dois lados em pixels, os quadros por segundo e o peso.
 enum Saida {
-  galeria(1080, 60, null),
-  leve(720, 30, 2200000), // para mandar no WhatsApp
-  envio(1080, 30, 10000000), // para o servidor montar: ele trabalha em Full HD a 30
-  _meio(1080, 60, 20000000);
+  galeria(1080, double.infinity, 60, null),
+  leve(720, double.infinity, 30, 2200000), // para mandar no WhatsApp
+  envio(1080, 1920, 30, 10000000), // o servidor monta em Full HD a 30: mais que isso só pesa
+  _meio(1080, double.infinity, 60, 20000000),
+  _menor(720, 1280, 30, 5000000);
 
-  final double lado;
+  final double lado, maior;
   final int quadros;
   final int? taxa; // bits por segundo; null = o que o Android sugere para o tamanho
-  const Saida(this.lado, this.quadros, this.taxa);
+  const Saida(this.lado, this.maior, this.quadros, this.taxa);
+
+  Size tela(Projeto p) => p.saida(lado, maior);
 }
 
 /// O vídeo não abre neste aparelho, ou o Android não conseguiu salvar.
@@ -74,7 +78,12 @@ class MotorAndroid extends Motor {
     try {
       final m = await _pve.getMetadata(_video(f));
       if (m.duration <= Duration.zero || m.resolution.isEmpty) throw const FormatException('sem imagem');
-      return Fonte(uri: uri, nome: nome, duracao: m.duration.inMicroseconds / 1e6, tamanho: m.resolution);
+      return Fonte(
+          uri: uri,
+          nome: nome,
+          duracao: m.duration.inMicroseconds / 1e6,
+          tamanho: m.resolution,
+          som: await Celular.somDe(uri));
     } on Object catch (e) {
       throw MotorErro(e);
     }
@@ -95,24 +104,39 @@ class MotorAndroid extends Motor {
   Future<void> exportar(Projeto p, File destino, {Saida saida = Saida.galeria, void Function(double)? aoAndar}) async {
     _parou = false;
     await destino.parent.create(recursive: true);
-    if (!p.mudaTela) return _render(_corrido(p, saida), destino, aoAndar);
-    if (p.velocidade == 1) return _render(await _naTela(p, saida), destino, aoAndar);
-    // o Android não muda a tela e a velocidade no mesmo passo
+    try {
+      await _montar(p, destino, saida, aoAndar);
+    } on MotorErro {
+      if (saida.lado <= Saida._menor.lado) rethrow;
+      await _montar(p, destino, Saida._menor, aoAndar); // há aparelho que não monta em Full HD
+    }
+  }
+
+  Future<void> _montar(Projeto p, File destino, Saida saida, void Function(double)? aoAndar) async {
+    if (p.enche) return _render(await _direto(p, saida), destino, aoAndar);
+    // Com fundo em volta, ou vídeos de tamanhos diferentes, são dois passos: a composição não muda
+    // a velocidade e deixa uns quadros pretos no fim. O segundo acerta os dois; se é só o fim que
+    // falta tirar, o Android copia o vídeo sem refazer.
     final meio = File('${destino.path}.meio.mp4');
     try {
-      await _render(await _naTela(p, Saida._meio), meio, (x) => aoAndar?.call(x / 2));
+      await _render(await _composto(p, p.velocidade == 1 ? saida : Saida._meio), meio, (x) => aoAndar?.call(x * .8));
       final f = await abrir(meio.path, destino.path);
-      await _render(_corrido(Projeto.de(f).com(velocidade: p.velocidade, som: p.som), saida), destino,
-          (x) => aoAndar?.call(.5 + x / 2));
+      await _render(await _direto(Projeto([Trecho(f, 0, p.duracao)], velocidade: p.velocidade, som: p.som), saida),
+          destino, (x) => aoAndar?.call(.8 + x * .2));
     } finally {
       if (meio.existsSync()) meio.deleteSync();
     }
   }
 
-  /// Pedaços em sequência, com a imagem como ela é.
-  VideoRenderData _corrido(Projeto p, Saida saida) {
-    final f = p.trechos.first.fonte;
-    final k = p.saida(saida.lado).width / f.tamanho.width;
+  /// Pedaços do mesmo tamanho, um atrás do outro, recortados para encher a tela.
+  Future<VideoRenderData> _direto(Projeto p, Saida saida) async {
+    final f = p.trechos.first.fonte, v = p.velocidade;
+    final tela = saida.tela(p), r = p.encaixe(f, tela);
+    final k = r.width / f.tamanho.width; // quanto o vídeo cresce ou encolhe
+    final corta = r.width > tela.width + 1 || r.height > tela.height + 1;
+    final parte = corta ? Size(Projeto.par(tela.width / k), Projeto.par(tela.height / k)) : f.tamanho;
+    // o WhatsApp só toca AAC, e o YouTube entrega Opus: posto como trilha, o som é refeito em AAC
+    final refaz = p.som && p.trechos.any((t) => t.fonte.som.isNotEmpty && t.fonte.som != 'audio/mp4a-latm');
     return VideoRenderData(
       videoSegments: [
         for (final t in p.trechos)
@@ -120,10 +144,39 @@ class MotorAndroid extends Motor {
             video: _video(t.fonte),
             startTime: _d(t.ini),
             endTime: _d(t.fim),
-            playbackSpeed: p.velocidade == 1 ? null : p.velocidade,
+            playbackSpeed: v == 1 ? null : v,
+            volume: refaz ? 0 : null,
           ),
       ],
-      transform: k > .99 ? null : ExportTransform(scaleX: k, scaleY: k),
+      audioTracks: [
+        if (refaz)
+          for (final (i, t) in p.trechos.indexed)
+            if (t.fonte.som.isNotEmpty)
+              VideoAudioTrack(
+                path: t.fonte.uri,
+                audioStartTime: _d(t.ini),
+                audioEndTime: _d(t.fim),
+                startTime: _d(p.inicioDe(i) / v),
+                endTime: _d((p.inicioDe(i) + t.dur) / v),
+                playbackSpeed: v,
+              ),
+      ],
+      transform: !corta && k > .99 && k < 1.01
+          ? null
+          : ExportTransform(
+              x: corta ? (-r.left / k).floor() : null,
+              y: corta ? (-r.top / k).floor() : null,
+              width: corta ? parte.width.round() : null,
+              height: corta ? parte.height.round() : null,
+              scaleX: tela.width / parte.width,
+              scaleY: tela.height / parte.height,
+            ),
+      imageLayers: p.titulo.isEmpty
+          ? null
+          : [
+              ImageLayer(
+                  image: EditorLayerImage.memory(await Moldura(p, f, null).figura(tela)), offset: Offset.zero, size: parte)
+            ],
       enableAudio: p.som,
       bitrate: saida.taxa,
       maxFrameRate: saida.quadros,
@@ -132,9 +185,9 @@ class MotorAndroid extends Motor {
     );
   }
 
-  /// Pedaços dentro de uma tela de outro tamanho, com a moldura por cima.
-  Future<VideoRenderData> _naTela(Projeto p, Saida saida) async {
-    final tela = p.saida(saida.lado);
+  /// Pedaços dentro de uma tela maior ou de outra forma, com a moldura por cima.
+  Future<VideoRenderData> _composto(Projeto p, Saida saida) async {
+    final tela = saida.tela(p);
     final molduras = <ImageLayer>[];
     // uma moldura por sequência de pedaços do mesmo vídeo: o buraco dela tem o tamanho dele
     for (var i = 0, t = 0.0; i < p.trechos.length;) {

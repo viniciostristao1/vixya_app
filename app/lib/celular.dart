@@ -50,6 +50,9 @@ abstract final class Celular {
     return destino;
   }
 
+  /// O formato do som de um vídeo ("audio/opus"), ou vazio se ele é mudo.
+  static Future<String> somDe(String uri) async => await canal.invokeMethod<String>('somDe', uri) ?? '';
+
   /// Segura a tela acesa: se ela apaga no meio, o Android para o trabalho.
   static Future<void> telaAcesa(bool sim) => canal.invokeMethod<void>('telaAcesa', sim);
 }

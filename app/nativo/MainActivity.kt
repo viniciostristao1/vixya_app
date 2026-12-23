@@ -2,6 +2,8 @@ package com.vinyapps.vixya_app
 
 import android.app.Activity
 import android.content.Intent
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -46,6 +48,7 @@ class MainActivity : FlutterActivity() {
                 }
                 "escolher" -> escolher(c, r)
                 "copiar" -> copiar(c, r)
+                "somDe" -> somDe(Uri.parse(c.arguments as String), r)
                 "telaAcesa" -> {
                     val f = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                     if (c.arguments == true) window.addFlags(f) else window.clearFlags(f)
@@ -116,6 +119,17 @@ class MainActivity : FlutterActivity() {
             }
         }
         runOnUiThread { feito.fold({ r.success(null) }, { r.error("copiar", it.message, null) }) }
+    }
+
+    private fun somDe(u: Uri, r: MethodChannel.Result) = thread {
+        val x = MediaExtractor()
+        val som = runCatching {
+            x.setDataSource(this, u, null)
+            (0 until x.trackCount).mapNotNull { x.getTrackFormat(it).getString(MediaFormat.KEY_MIME) }
+                .firstOrNull { it.startsWith("audio/") }
+        }.getOrNull()
+        x.release()
+        runOnUiThread { r.success(som) }
     }
 
     private companion object {

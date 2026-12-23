@@ -48,6 +48,9 @@ class Pedido(http.server.BaseHTTPRequestHandler):
             self._responder(b"ok")
         elif u.path == "/compartilhar":
             self._responder(compartilhar(nome).encode())
+        elif u.path == "/galeria":
+            self._responder(adb("shell", "content", "query", "--uri", "content://media/external/video/media",
+                                "--projection", "_display_name:relative_path:duration:width:height"))
         elif (MIDIA / nome).is_file():
             self._responder((MIDIA / nome).read_bytes())
         else:

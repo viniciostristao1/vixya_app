@@ -7,16 +7,24 @@ class Fonte {
   final String nome;
   final double duracao; // segundos
   final Size tamanho; // como se vê, já girado
-  const Fonte({required this.uri, required this.nome, required this.duracao, required this.tamanho});
+  final String som; // o formato do som; vazio = vídeo mudo
+  const Fonte({
+    required this.uri,
+    required this.nome,
+    required this.duracao,
+    required this.tamanho,
+    this.som = 'audio/mp4a-latm',
+  });
 
   factory Fonte.fromJson(Map<String, dynamic> j) => Fonte(
         uri: j['uri'] as String,
         nome: j['nome'] as String,
         duracao: (j['duracao'] as num).toDouble(),
         tamanho: Size((j['w'] as num).toDouble(), (j['h'] as num).toDouble()),
+        som: j['som'] as String,
       );
   Map<String, dynamic> toJson() =>
-      {'uri': uri, 'nome': nome, 'duracao': duracao, 'w': tamanho.width, 'h': tamanho.height};
+      {'uri': uri, 'nome': nome, 'duracao': duracao, 'w': tamanho.width, 'h': tamanho.height, 'som': som};
 }
 
 /// Um pedaço contínuo de um vídeo, em segundos dele.
@@ -158,18 +166,19 @@ class Projeto {
   }
 
   // ---------------------------------------------------------------- imagem
-  static double _par(double v) => max(2, (v / 2).round() * 2);
+  static double par(double v) => max(2, (v / 2).round() * 2);
 
-  /// Tamanho do arquivo: [lado] é o máximo do lado menor. Não inventa resolução que não existe.
-  Size saida([double lado = 1080]) {
+  /// Tamanho do arquivo: [lado] e [maior] limitam o lado menor e o maior. Não inventa resolução
+  /// que o vídeo não tem.
+  Size saida([double lado = 1080, double maior = double.infinity]) {
     final f = trechos.first.fonte.tamanho;
     if (formato == Formato.original) {
-      final k = min(1.0, lado / f.shortestSide);
-      return Size(_par(f.width * k), _par(f.height * k));
+      final k = min(1.0, min(lado / f.shortestSide, maior / f.longestSide));
+      return Size(par(f.width * k), par(f.height * k));
     }
     final l = f.shortestSide < 1000 ? min(lado, 720.0) : lado;
     final r = formato.proporcao;
-    return r >= 1 ? Size(_par(l * r), l) : Size(l, _par(l / r));
+    return r >= 1 ? Size(par(l * r), l) : Size(l, par(l / r));
   }
 
   /// Onde o vídeo [f] cai numa tela [t]. Passa dela quando é para cortar as bordas.
@@ -181,11 +190,11 @@ class Projeto {
     return Rect.fromLTWH((t.width - w) * (1 + a) / 2, (t.height - h) * (1 + a) / 2, w, h);
   }
 
-  /// Só cortar não precisa redesenhar os quadros; mudar a tela precisa.
-  bool get mudaTela =>
-      formato != Formato.original ||
-      titulo.isNotEmpty ||
-      trechos.any((t) => t.fonte.tamanho != trechos.first.fonte.tamanho);
+  /// Os pedaços têm todos o mesmo tamanho e enchem a tela: o Android monta num passo só.
+  bool get enche {
+    final f = trechos.first.fonte, s = saida(), r = encaixe(f, s);
+    return r.width > s.width - 2 && r.height > s.height - 2 && trechos.every((t) => t.fonte.tamanho == f.tamanho);
+  }
 
   // ---------------------------------------------------------------- guardar
   Map<String, dynamic> toJson() {
@@ -229,4 +238,16 @@ String relogio(double s, {bool decimo = false}) {
   String dois(int n) => '$n'.padLeft(2, '0');
   final h = d ~/ 36000, m = d ~/ 600 % 60, seg = d ~/ 10 % 60;
   return '${h > 0 ? '$h:${dois(m)}' : m}:${dois(seg)}${decimo ? ',${d % 10}' : ''}';
+}
+
+/// O contrário: "1:15", "1:15,4", "75" ou "1:02:05" -> segundos. Não entendeu: null.
+double? segundosDe(String texto) {
+  final partes = texto.trim().replaceAll(',', '.').split(':');
+  var s = 0.0;
+  for (final p in partes) {
+    final n = double.tryParse(p);
+    if (n == null || n < 0) return null;
+    s = s * 60 + n;
+  }
+  return s;
 }

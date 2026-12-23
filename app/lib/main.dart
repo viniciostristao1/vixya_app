@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'celular.dart';
 import 'config.dart';
 import 'i18n.dart';
 import 'screens/shell.dart';
@@ -11,6 +12,7 @@ Future<void> main() async {
   await Config.load();
   await langCtrl.load();
   await Store.load();
+  await Celular.ligar();
   runApp(const VixyaApp());
   Config.refreshFromRemote(); // em segundo plano: não segura a abertura
 }

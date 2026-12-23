@@ -123,8 +123,14 @@ class Api {
     return [for (final p in lista) _json(await _get('/projects/${p['id']}')) as Map<String, dynamic>];
   }
 
-  /// Baixa direto para o arquivo, sem segurar o vídeo na memória. Só aparece em [dest] inteiro.
-  static Future<File> download(String path, File dest) async {
+  static final _baixando = <String, Future<File>>{};
+
+  /// Baixa direto para o arquivo, sem segurar o vídeo na memória. Só aparece em [dest] inteiro, e
+  /// dois pedidos do mesmo arquivo viram um só.
+  static Future<File> download(String path, File dest) =>
+      _baixando[dest.path] ??= _baixar(path, dest).whenComplete(() => _baixando.remove(dest.path));
+
+  static Future<File> _baixar(String path, File dest) async {
     final parcial = File('${dest.path}.parcial');
     await dest.parent.create(recursive: true);
     final cliente = http.Client();

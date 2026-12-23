@@ -66,50 +66,6 @@ class _JeitoSheetState extends State<_JeitoSheet> {
     if (mounted) Navigator.pop(context, (j, _voz));
   }
 
-  Widget _grupo(String nome, Widget child) => Padding(
-        padding: const EdgeInsets.only(top: 20),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(tr(nome), style: const TextStyle(fontSize: 14.5, color: Cores.suave)),
-          const SizedBox(height: 9),
-          child,
-        ]),
-      );
-
-  Widget _formato(String valor, String nome, double w, double h) {
-    final on = j.aspect == valor;
-    return Expanded(
-      child: Material(
-        color: on ? Cores.destaque : Cores.fundoEscuro,
-        borderRadius: BorderRadius.circular(16),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => setState(() => j.aspect = valor),
-          child: SizedBox(
-            height: 84,
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              SizedBox(
-                height: 34,
-                child: Center(
-                  child: Container(
-                    width: w,
-                    height: h,
-                    decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: on ? Cores.preto : Cores.creme, width: 2.2)),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 7),
-              Text(tr(nome),
-                  style:
-                      TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: on ? Cores.preto : Cores.creme)),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -118,7 +74,7 @@ class _JeitoSheetState extends State<_JeitoSheet> {
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(tr('jeito'), style: titulo(26)),
-                _grupo(
+                Grupo(
                   'voz',
                   Escolha(
                       opcoes: {'ai': tr('vozIA'), 'mine': tr('vozMinha'), 'none': tr('vozNenhuma')},
@@ -140,20 +96,19 @@ class _JeitoSheetState extends State<_JeitoSheet> {
                         const Icon(Icons.check_circle_rounded, color: Color(0xFFA6DDB8), size: 22),
                     ]),
                   ),
-                _grupo(
+                Grupo(
                   'musica',
                   Escolha(
                       opcoes: Jeito.musicas.map((k, v) => MapEntry(k, tr(v))),
                       valor: j.music,
                       aoMudar: (v) => setState(() => j.music = v)),
                 ),
-                _grupo(
+                Grupo(
                   'formato',
-                  Row(spacing: 10, children: [
-                    _formato('9:16', 'emPe', 19, 33),
-                    _formato('1:1', 'quadrado', 27, 27),
-                    _formato('16:9', 'deitado', 37, 21),
-                  ]),
+                  EscolhaDeFormato(
+                      opcoes: {'9:16': (tr('emPe'), 9 / 16), '1:1': (tr('quadrado'), 1), '16:9': (tr('deitado'), 16 / 9)},
+                      valor: j.aspect,
+                      aoMudar: (v) => setState(() => j.aspect = v)),
                 ),
                 const SizedBox(height: 14),
                 SwitchListTile(
@@ -169,7 +124,7 @@ class _JeitoSheetState extends State<_JeitoSheet> {
                       icon: const Icon(Icons.expand_more_rounded),
                       label: Text(tr('maisOpcoes')))
                 else ...[
-                  _grupo(
+                  Grupo(
                     'estilo',
                     Escolha(
                         opcoes: {
@@ -183,14 +138,14 @@ class _JeitoSheetState extends State<_JeitoSheet> {
                         valor: j.style,
                         aoMudar: (v) => setState(() => j.style = v)),
                   ),
-                  _grupo(
+                  Grupo(
                     'velocidade',
                     Escolha(
                         opcoes: {.75: tr('lenta'), 1.0: tr('normal'), 1.5: tr('rapida')},
                         valor: j.speed,
                         aoMudar: (v) => setState(() => j.speed = v)),
                   ),
-                  _grupo(
+                  Grupo(
                     'legendaEm',
                     Escolha(
                         opcoes: {for (final l in AppLanguage.values) l.code: l.label},

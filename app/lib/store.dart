@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
+import 'corte/projeto.dart';
 import 'i18n.dart';
 
 String _s(dynamic v) => (v ?? '').toString();
@@ -196,11 +197,13 @@ class Store {
   static const _kIdeas = 'vixya_prompts';
   static const _kJobs = 'vixya_jobs';
   static const _kJeito = 'vixya_jeito';
+  static const _kCorte = 'vixya_corte';
 
   static final ValueNotifier<List<AppProfile>> profiles = ValueNotifier([]);
   static final ValueNotifier<List<Job>> jobs = ValueNotifier([]);
   static Map<String, List<String>> _ideas = {};
   static Jeito jeito = Jeito();
+  static final ValueNotifier<Projeto?> corte = ValueNotifier(null); // o último, para continuar depois
   static String base = ''; // pasta privada do app: a galeria nunca olha aqui
   static String temp = ''; // o Android pode esvaziar quando faltar espaço
 
@@ -222,7 +225,14 @@ class Store {
     _ideas = ideas is Map ? ideas.map((k, v) => MapEntry(_s(k), [for (final e in v as List) _s(e)])) : {};
     final j = ler(_kJeito);
     jeito = j is Map<String, dynamic> ? Jeito.fromJson(j) : Jeito(lang: langCtrl.current.value.code);
+    final c = ler(_kCorte);
+    corte.value = c is Map<String, dynamic> ? Projeto.fromJson(c) : null;
     _limparEnvios();
+  }
+
+  static Future<void> guardarCorte(Projeto p) {
+    corte.value = p;
+    return _save(_kCorte, p);
   }
 
   static Future<void> _save(String k, Object v) async =>
@@ -279,22 +289,35 @@ class Store {
     } on ApiError {/* sem capa: a lista mostra o desenho padrão */}
   }
 
-  /// Cópias da mídia escolhida que sobraram de um envio que não terminou.
+  /// O servidor apaga o vídeo pronto em 24 horas: o app guarda o dele sem esperar a pessoa abrir.
+  static Future<void> _guardarPronto(Job j) async {
+    final f = videoFile(j.id);
+    if (j.pronto && j.files && !f.existsSync()) await Api.download('/jobs/${j.id}/video', f);
+  }
+
+  /// A cópia, neste aparelho, de um arquivo mandado: é o que deixa editar as cenas vendo a imagem.
+  static File midiaDe(String id, String nome) => File('${envios.path}/$id/$nome');
+
+  /// Apaga as cópias dos vídeos que já acabaram e as de envios que ficaram pela metade.
   static void _limparEnvios() {
     if (!envios.existsSync()) return;
     final limite = DateTime.now().subtract(const Duration(days: 2));
-    for (final f in envios.listSync().whereType<File>()) {
-      if (!f.path.endsWith('.nomedia') && f.statSync().modified.isBefore(limite)) f.deleteSync();
+    for (final f in envios.listSync()) {
+      final j = job(f.uri.pathSegments.lastWhere((s) => s.isNotEmpty));
+      final emUso = j != null ? j.files && !j.pronto : f.statSync().modified.isAfter(limite);
+      if (!emUso) f.deleteSync(recursive: true);
     }
   }
 
   // ---------------------------------------------------------------- vídeos
-  static Future<void> addJob(String id, {required String projectId, required String objective, File? print}) async {
+  /// [midia] é a pasta com o que foi mandado; o primeiro print vira a capa até o servidor ter a dele.
+  static Future<void> addJob(String id, {required String projectId, required String objective, Directory? midia}) async {
     final j = Job(id: id, createdAt: DateTime.now().toUtc(), projectId: projectId, objective: objective.trim());
-    if (print != null) {
-      final capa = _capa(j, 'envio');
-      await capa.parent.create(recursive: true);
-      await print.copy(capa.path);
+    if (midia != null && midia.existsSync()) {
+      final minha = await midia.rename('${envios.path}/$id');
+      for (final f in minha.listSync().whereType<File>()) {
+        if (f.uri.pathSegments.last.startsWith('print1.')) await capaDeEnvio(id, await f.readAsBytes());
+      }
     }
     jobs.value = [j, ...jobs.value];
     await _saveJobs();
@@ -302,6 +325,13 @@ class Store {
       _ideas[projectId] = {j.objective, ...?_ideas[projectId]}.take(8).toList();
       await _save(_kIdeas, _ideas);
     }
+  }
+
+  static Future<void> capaDeEnvio(String id, Uint8List figura) async {
+    final f = File('$base/capas/$id-envio.jpg');
+    await f.parent.create(recursive: true);
+    await f.writeAsBytes(figura);
+    jobs.value = [...jobs.value];
   }
 
   /// Atualiza um vídeo com a resposta de `/jobs/{id}`.
@@ -344,6 +374,7 @@ class Store {
       await _saveJobs();
       for (final j in abertos) {
         await _baixarCapa(j);
+        await _guardarPronto(j);
       }
     } on ApiError {/* sem rede agora: fica o que já se sabia */}
   }
@@ -354,8 +385,12 @@ class Store {
     } on ApiError catch (e) {
       if (e.status != 404) rethrow;
     }
-    for (final f in [videoFile(j.id), for (final q in ['envio', 'final', 'v${j.version}']) _capa(j, q)]) {
-      if (f.existsSync()) f.deleteSync();
+    for (final f in [
+      videoFile(j.id),
+      for (final q in ['envio', 'final', 'v${j.version}']) _capa(j, q),
+      Directory('${envios.path}/${j.id}'),
+    ]) {
+      if (f.existsSync()) f.deleteSync(recursive: true);
     }
     jobs.value = [for (final x in jobs.value) if (x.id != j.id) x];
     await _saveJobs();

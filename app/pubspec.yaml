@@ -25,6 +25,7 @@ dev_dependencies:
   integration_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  video_player_platform_interface: ^6.6.0 # o vídeo de mentira dos testes
   flutter_launcher_icons: ^0.14.1
 
 flutter:

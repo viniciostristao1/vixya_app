@@ -1,69 +1,70 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:video_player/video_player.dart';
 
 import '../api.dart';
 import '../celular.dart';
+import '../corte/motor.dart';
+import '../corte/projeto.dart';
 import '../i18n.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../widgets/pecas.dart';
+import '../widgets/quadro_de.dart';
+import 'apps_screen.dart';
+import 'cut_screen.dart';
 import 'jeito_sheet.dart';
 import 'video_screen.dart';
 
 /// Novo vídeo: a frase, a mídia e pronto. O resto vem escolhido e mora em "Mudar".
 class NewVideoScreen extends StatefulWidget {
   final AppProfile? app;
-  @visibleForTesting
-  final (File?, List<File>)? midia; // gravação e prints já escolhidos
-  const NewVideoScreen({super.key, required this.app, this.midia});
+  final List<Midia> midias; // o que veio por "Compartilhar"
+  const NewVideoScreen({super.key, required this.app, this.midias = const []});
   @override
   State<NewVideoScreen> createState() => _NewVideoScreenState();
 }
 
 class _NewVideoScreenState extends State<NewVideoScreen> {
   final _frase = TextEditingController();
-  late File? _video = widget.midia?.$1;
-  VideoPlayerController? _quadro; // só para mostrar o primeiro quadro e a duração
-  late final List<File> _prints = [...?widget.midia?.$2];
+  Projeto? _gravacao; // lida no lugar em que está; só vira arquivo na hora de enviar
+  final _prints = <File>[];
   File? _voz;
   Jeito _jeito = Store.jeito.copy();
-  double? _enviando;
+  (String, double)? _andamento; // o que está fazendo e quanto já fez
+
+  // o que vai para o servidor fica aqui: a galeria não olha esta pasta, então nada se duplica
+  late final _pasta = Directory('${Store.envios.path}/novo_${DateTime.now().millisecondsSinceEpoch}');
+
+  @override
+  void initState() {
+    super.initState();
+    _usar(widget.midias);
+  }
 
   @override
   void dispose() {
     _frase.dispose();
-    _quadro?.dispose();
     super.dispose();
   }
 
-  /// Copia o arquivo escolhido para a pasta privada: a galeria não a varre, então nada se duplica.
-  Future<File> _guardar(Midia m) async {
-    await Store.envios.create(recursive: true);
-    await File('${Store.envios.path}/.nomedia').create();
-    return Celular.copiar(m, File('${Store.envios.path}/${DateTime.now().microsecondsSinceEpoch}_${m.nome}'));
+  Future<void> _usar(List<Midia> midias) async {
+    for (final m in midias) {
+      if (m.video) {
+        final fontes = await abrirFontes(context, [m]);
+        if (fontes.isNotEmpty) _gravacao = Projeto.de(fontes.first);
+      } else {
+        // o nome aparece no roteiro: "print2.jpg" diz mais que o nome da galeria
+        _prints.add(await Celular.copiar(m, File('${_pasta.path}/print${_prints.length + 1}.${m.extensao}')));
+      }
+      if (!mounted) return;
+      setState(() {});
+    }
   }
 
-  Future<void> _escolherVideo() async {
-    final m = (await Celular.escolher()).firstOrNull;
-    if (m == null) return;
-    final f = await _guardar(m);
-    final c = VideoPlayerController.file(f);
-    try {
-      await c.initialize();
-    } catch (_) {/* formato que o aparelho não toca: envia assim mesmo */}
-    if (!mounted) return c.dispose();
-    await _quadro?.dispose();
-    setState(() {
-      _video = f;
-      _quadro = c;
-    });
-  }
-
-  Future<void> _escolherPrints() async {
-    final novos = [for (final m in await Celular.escolher(video: false, varios: true)) await _guardar(m)];
-    if (mounted) setState(() => _prints.addAll(novos));
+  Future<void> _aparar() async {
+    final p = await abrir<Projeto>(context, CutScreen(_gravacao!, soAparar: true));
+    if (p != null && mounted) setState(() => _gravacao = p);
   }
 
   Future<void> _mudarJeito() async {
@@ -77,47 +78,69 @@ class _NewVideoScreenState extends State<NewVideoScreen> {
     await Store.saveJeito(_jeito.copy()..voice = _jeito.voice == 'mine' ? 'ai' : _jeito.voice);
   }
 
-  bool get _temMidia => _video != null || _prints.isNotEmpty;
+  bool get _temMidia => _gravacao != null || _prints.isNotEmpty;
+
+  void _andar(String oQue, double quanto) {
+    if (!mounted) return;
+    final (antes, n) = _andamento ?? ('', 0);
+    if (oQue != antes || (quanto - n).abs() >= .01) setState(() => _andamento = (oQue, quanto));
+  }
+
+  /// Aplica os cortes e deixa a gravação no tamanho em que o servidor trabalha: sobe mais rápido,
+  /// e a VPS, que é pequena, tem menos vídeo para abrir.
+  Future<File> _prepararGravacao(Projeto p) async {
+    final f = File('${_pasta.path}/gravacao.mp4');
+    _andar('preparando', 0);
+    try {
+      return await Motor.atual.exportar(p, f, saida: Saida.envio, aoAndar: (x) => _andar('preparando', x)).then((_) => f);
+    } on MotorErro {
+      final t = p.trechos.single;
+      if (t.dur < t.fonte.duracao - .1) rethrow;
+      return Celular.copiar(Midia(t.fonte.uri, t.fonte.nome), f); // sem corte, vai o original
+    }
+  }
 
   Future<void> _enviar() async {
     if (!_temMidia) return avisar(context, tr('faltaMidia'));
     FocusScope.of(context).unfocus();
-    setState(() => _enviando = 0);
-    final arquivos = [?_video, ..._prints, if (_jeito.voice == 'mine') ?_voz];
     try {
+      await Celular.telaAcesa(true);
+      final gravacao = _gravacao == null ? null : await _prepararGravacao(_gravacao!);
+      _andar('enviando', 0);
       final id = await Api.createJob(
-        files: arquivos,
+        files: [?gravacao, ..._prints, if (_jeito.voice == 'mine') ?_voz],
         fields: {
           ..._jeito.campos,
           'objective': _frase.text.trim(),
           if (widget.app != null) 'project_id': widget.app!.projectId,
         },
-        aoAndar: (p) {
-          if (mounted && p - _enviando! >= .01) setState(() => _enviando = p);
-        },
+        aoAndar: (x) => _andar('enviando', x),
       );
-      await Store.addJob(id,
-          projectId: widget.app?.projectId ?? '', objective: _frase.text, print: _prints.firstOrNull);
-      for (final f in arquivos) {
-        if (f.existsSync()) f.deleteSync(); // já está no servidor
+      await Store.addJob(id, projectId: widget.app?.projectId ?? '', objective: _frase.text, midia: _pasta);
+      if (_gravacao case final p? when _prints.isEmpty) {
+        final t = p.trechos.first;
+        final tamanho = t.fonte.tamanho * (360 / t.fonte.tamanho.width);
+        await Store.capaDeEnvio(id, await Motor.atual.quadros(t.fonte, [t.ini + .5], tamanho).first.then((q) => q.$2));
       }
       if (mounted) {
         await Navigator.pushReplacement(context, MaterialPageRoute<void>(builder: (_) => VideoScreen(id)));
       }
-    } on ApiError catch (e) {
+    } on Object catch (e) {
       if (!mounted) return;
-      setState(() => _enviando = null);
-      avisar(context, e.message);
+      setState(() => _andamento = null);
+      avisar(context, e is ApiError ? e.message : tr('corteFalhou'));
+    } finally {
+      await Celular.telaAcesa(false);
     }
   }
 
-  Widget _adicionar(IconData icone, String texto, VoidCallback aoTocar) => Material(
+  Widget _adicionar(IconData icone, String texto, {required bool video}) => Material(
         color: Colors.transparent,
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12), side: const BorderSide(color: Cores.suave, width: 1.6)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: aoTocar,
+          onTap: () async => _usar(await Celular.escolher(video: video, varios: !video)),
           child: SizedBox(
             width: 84,
             height: Miniatura.altura,
@@ -133,11 +156,8 @@ class _NewVideoScreenState extends State<NewVideoScreen> {
   @override
   Widget build(BuildContext context) {
     final ideias = Store.ideasFor(widget.app).where((i) => i != _frase.text.trim()).take(3).toList();
-    final q = _quadro;
-    final tocavel = q != null && q.value.isInitialized;
-    final seg = tocavel ? q.value.duration.inSeconds : 0;
     return PopScope(
-      canPop: _enviando == null,
+      canPop: _andamento == null,
       onPopInvokedWithResult: (saiu, _) {
         if (!saiu) avisar(context, tr('naoFeche'));
       },
@@ -146,7 +166,7 @@ class _NewVideoScreenState extends State<NewVideoScreen> {
           Padding(padding: const EdgeInsets.only(right: 18), child: AppIcon(widget.app, size: 38)),
         ]),
         body: IgnorePointer(
-          ignoring: _enviando != null,
+          ignoring: _andamento != null,
           child: ListView(padding: const EdgeInsets.fromLTRB(20, 2, 20, 20), children: [
             Text(tr('oQueMostrar'), style: titulo(34)),
             const SizedBox(height: 16),
@@ -203,29 +223,29 @@ class _NewVideoScreenState extends State<NewVideoScreen> {
               scrollDirection: Axis.horizontal,
               clipBehavior: Clip.none,
               child: Row(spacing: 10, children: [
-                if (_video == null)
-                  _adicionar(Icons.videocam_rounded, tr('gravacao'), _escolherVideo)
-                else
+                if (_gravacao case final p?) ...[
                   Miniatura(
-                    rotulo: tocavel ? '${seg ~/ 60}:${'${seg % 60}'.padLeft(2, '0')}' : tr('gravacao'),
-                    aoTirar: () => setState(() => _video = null),
-                    child: ColoredBox(
-                      color: Cores.preto,
-                      child: tocavel
-                          ? FittedBox(
-                              fit: BoxFit.cover,
-                              clipBehavior: Clip.hardEdge,
-                              child: SizedBox(
-                                  width: q.value.size.width, height: q.value.size.height, child: VideoPlayer(q)))
-                          : const Icon(Icons.videocam_rounded, color: Cores.creme),
-                    ),
+                    rotulo: relogio(p.duracao),
+                    aoTirar: () => setState(() => _gravacao = null),
+                    aoTocar: _aparar,
+                    child: QuadroDe(p.trechos.first.fonte, p.trechos.first.ini),
                   ),
+                ] else
+                  _adicionar(Icons.videocam_rounded, tr('gravacao'), video: true),
                 for (final f in _prints)
                   Miniatura(aoTirar: () => setState(() => _prints.remove(f)), child: imagemLocal(f)),
-                _adicionar(Icons.add_photo_alternate_rounded, tr('prints'), _escolherPrints),
+                _adicionar(Icons.add_photo_alternate_rounded, tr('prints'), video: false),
               ]),
             ),
-            const SizedBox(height: 20),
+            if (_gravacao != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                    onPressed: _aparar,
+                    icon: const Icon(Icons.content_cut_rounded, size: 19),
+                    label: Text(tr('aparar'))),
+              ),
+            const SizedBox(height: 14),
             Row(children: [
               const Icon(Icons.tune_rounded, size: 21, color: Cores.suave),
               const SizedBox(width: 9),
@@ -237,13 +257,13 @@ class _NewVideoScreenState extends State<NewVideoScreen> {
         bottomNavigationBar: SafeArea(
           minimum: const EdgeInsets.fromLTRB(20, 8, 20, 14),
           child: BotaoGrande(
-            _enviando == null
-                ? tr('fazerVideo')
-                : _enviando! >= .99
-                    ? tr('quaseLa')
-                    : tr('enviando', {'n': '${(_enviando! * 100).round()}'}),
+            switch (_andamento) {
+              null => tr('fazerVideo'),
+              ('enviando', >= .99) => tr('quaseLa'),
+              (final oQue, final n) => tr(oQue, {'n': '${(n * 100).round()}'}),
+            },
             apagado: !_temMidia,
-            progresso: _enviando,
+            progresso: _andamento?.$2,
             aoTocar: _enviar,
           ),
         ),

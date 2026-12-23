@@ -121,13 +121,10 @@ class _VideoScreenState extends State<VideoScreen> {
 
   Future<void> _pedirMudanca() async {
     final campo = TextEditingController();
-    final texto = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      builder: (c) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.viewInsetsOf(c).bottom + 20),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(tr('pedirMudanca'), style: titulo(25)),
+    final texto = await folha<String>(
+      context,
+      'pedirMudanca',
+      (c) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const SizedBox(height: 7),
           Text(tr('pedirMudancaTexto'), style: const TextStyle(fontSize: 15.5, height: 1.4, color: Cores.suave)),
           const SizedBox(height: 15),
@@ -143,7 +140,6 @@ class _VideoScreenState extends State<VideoScreen> {
           BotaoGrande(tr('copiarPedido'),
               icone: Icons.content_copy_rounded, aoTocar: () => Navigator.pop(c, campo.text.trim())),
         ]),
-      ),
     );
     if (texto != null && texto.isNotEmpty) await _copiar(tr('pedidoMudanca', {'id': widget.id, 'o': texto}));
   }

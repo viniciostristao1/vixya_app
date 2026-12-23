@@ -233,6 +233,88 @@ class Escolha<T> extends StatelessWidget {
       ]);
 }
 
+/// Escolha da proporção, com o desenho de cada uma.
+class EscolhaDeFormato<T> extends StatelessWidget {
+  final Map<T, (String, double)> opcoes; // nome e largura / altura
+  final T valor;
+  final ValueChanged<T> aoMudar;
+  const EscolhaDeFormato({super.key, required this.opcoes, required this.valor, required this.aoMudar});
+
+  @override
+  Widget build(BuildContext context) => Row(spacing: 8, children: [
+        for (final MapEntry(key: v, value: (nome, r)) in opcoes.entries)
+          Expanded(
+            child: Material(
+              color: v == valor ? Cores.destaque : Cores.fundoEscuro,
+              borderRadius: BorderRadius.circular(16),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => aoMudar(v),
+                child: SizedBox(
+                  height: 84,
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    SizedBox(
+                      height: 34,
+                      child: Center(
+                        child: Container(
+                          width: min(37, 33 * r),
+                          height: min(37, 33 * r) / r,
+                          decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(color: v == valor ? Cores.preto : Cores.creme, width: 2.2)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    Text(nome,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w600, color: v == valor ? Cores.preto : Cores.creme)),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+      ]);
+}
+
+/// Um grupo de opções numa folha: o nome (chave do texto) e o que se escolhe.
+class Grupo extends StatelessWidget {
+  final String nome;
+  final Widget child;
+  const Grupo(this.nome, this.child, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 20),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(tr(nome), style: const TextStyle(fontSize: 14.5, color: Cores.suave)),
+          const SizedBox(height: 9),
+          child,
+        ]),
+      );
+}
+
+/// Folha que sobe de baixo, com título. Não cobre o teclado.
+Future<T?> folha<T>(BuildContext context, String nome, Widget Function(BuildContext) corpo, {bool escurece = true}) =>
+    showModalBottomSheet<T>(
+      context: context,
+      isScrollControlled: true,
+      barrierColor: escurece ? null : Colors.transparent,
+      builder: (c) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.viewInsetsOf(c).bottom + 16),
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(tr(nome), style: titulo(25)),
+              corpo(c),
+            ]),
+          ),
+        ),
+      ),
+    );
+
 /// Estado do vídeo em duas palavras, com a cor que ele tem nas listas.
 (String, Color) estadoCurto(Job j) => switch (j.state) {
       'WAITING_SCRIPT' => (tr('eRoteiro'), const Color(0xFFF8C978)),
@@ -287,7 +369,8 @@ class Miniatura extends StatelessWidget {
   final Widget child;
   final String? rotulo;
   final VoidCallback aoTirar;
-  const Miniatura({super.key, required this.child, this.rotulo, required this.aoTirar});
+  final VoidCallback? aoTocar;
+  const Miniatura({super.key, required this.child, this.rotulo, required this.aoTirar, this.aoTocar});
 
   static const altura = 118.0, largura = 67.0;
 
@@ -296,7 +379,9 @@ class Miniatura extends StatelessWidget {
         width: largura,
         height: altura,
         child: Stack(children: [
-          Positioned.fill(child: ClipRRect(borderRadius: BorderRadius.circular(12), child: child)),
+          Positioned.fill(
+              child: GestureDetector(
+                  onTap: aoTocar, child: ClipRRect(borderRadius: BorderRadius.circular(12), child: child))),
           if (rotulo != null)
             Positioned(
               left: 5,

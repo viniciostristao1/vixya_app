@@ -64,6 +64,7 @@ void main() {
     expect(Projeto.de(pequeno).saida(), const Size(640, 360));
     expect(Projeto.de(pequeno).com(formato: Formato.quadrado).saida(), const Size(720, 720));
     expect(Projeto.de(b).saida(), const Size(1080, 2400));
+    expect(Projeto.de(b).saida(1080, 1920), const Size(864, 1920)); // para o servidor
 
     const tela = Size(1080, 1920);
     final cortado = p.com(formato: Formato.emPe);
@@ -71,7 +72,7 @@ void main() {
     expect(cortado.com(foco: -1).encaixe(a, tela).left, 0);
     expect(cortado.com(foco: 1).encaixe(a, tela).right, closeTo(1080, .01));
     expect(cortado.com(inteiro: true, foco: 1).encaixe(a, tela), const Rect.fromLTWH(0, 656.25, 1080, 607.5));
-    expect([p.mudaTela, cortado.mudaTela, p.juntar(b).mudaTela, p.com(titulo: 'oi').mudaTela], [false, true, true, true]);
+    expect([p.enche, cortado.enche, cortado.com(inteiro: true).enche, p.juntar(b).enche], [true, true, false, false]);
   });
 
   test('guardar e voltar', () {
