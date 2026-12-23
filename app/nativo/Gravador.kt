@@ -56,7 +56,7 @@ class Gravador : Service() {
     private fun comecar(i: Intent) {
         @Suppress("DEPRECATION")
         val permissao = i.getParcelableExtra<Intent>("permissao")!!
-        val p = getSystemService(MediaProjectionManager::class.java).getMediaProjection(i.getIntExtra("codigo", 0), permissao)
+        val p = getSystemService(MediaProjectionManager::class.java).getMediaProjection(i.getIntExtra("codigo", 0), permissao)!!
         projecao = p
         // a pessoa parou pelo botão do Android, ou a tela foi bloqueada
         p.registerCallback(object : MediaProjection.Callback() {

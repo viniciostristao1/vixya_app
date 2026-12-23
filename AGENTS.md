@@ -1,6 +1,6 @@
 # AGENTS.md — Vixya App (Flutter)
 
-O app Android do **Vixya**. Faz duas coisas: pede ao servidor vídeos curtos de divulgação (escolhe a mídia, mostra a prévia, entrega o vídeo) e
+O app Android do **Vixya**. Faz duas coisas: pede ao servidor vídeos curtos de divulgação (grava a tela ou escolhe a mídia, mostra a prévia, entrega o vídeo) e
 **corta qualquer vídeo no próprio celular**, sem servidor. **As regras completas, o estado e as armadilhas dos dois repositórios estão em `/root/vixya/AGENTS.md`: ler primeiro.**
 Aqui fica só o que é próprio do app.
 Este repositório é **público**: nada de chave, senha, dado pessoal ou detalhe do servidor em arquivo ou commit.
@@ -28,7 +28,7 @@ Este repositório é **público**: nada de chave, senha, dado pessoal ou detalhe
 - Botão principal nunca some: apagado, ele explica no toque o que falta (`BotaoGrande`).
 - Rede por `package:http` puro (`app/lib/api.dart`). Resolver endereço "na mão" já derrubou o app em rede de celular.
 - Todo o render é no servidor, e o app pergunta o estado de tempos em tempos. Chamada longa presa não sobrevive à rede de celular.
-- `android/` não é versionado: `app/nativo/preparar_android.sh` o gera na nuvem e põe nele o que é nosso (permissões, "Compartilhar", `MainActivity.kt`). As duas CIs usam o mesmo.
+- `android/` não é versionado: `app/nativo/preparar_android.sh` o gera na nuvem e põe nele o que é nosso (permissões, "Compartilhar", os `.kt` e o ícone do aviso). As duas CIs usam o mesmo.
 - `record` a partir da 7.1.1: versões antigas quebram o build. Mapa `const` com chave `double` não compila: usar `static final`.
 - `AnimationController` se cria no `initState`: `late` com valor só nasce no uso, e o primeiro uso pode ser o `dispose`, que quebra.
 
@@ -40,6 +40,14 @@ Este repositório é **público**: nada de chave, senha, dado pessoal ou detalhe
 - **Cada regra do `motor.dart` veio de um defeito visto no Android:** composição deixa quadros pretos no fim (por isso o segundo passo); som do YouTube é Opus, que o WhatsApp
   não toca (vai como trilha, para sair em AAC); nem todo aparelho monta em Full HD em pé (tenta de novo menor).
 
+**Gravar a tela e avisar** (`app/nativo/`; do lado de cá, `celular.dart` e `gravar_sheet.dart`):
+- `Gravador.kt` grava a tela toda, sem som. O Vixya abre o app certo logo depois da permissão, e a gravação para quando a pessoa volta, toca no aviso ou o Android encerra.
+- O Android pede a permissão a cada gravação e, desde o 14, só deixa criar **uma** tela por permissão: na segunda tentativa, em 720, a mesma muda de tamanho.
+- `Projeto.daTela` tira a abertura do outro app e os 2 s da volta, sem apagar nada: em "Aparar" as pontas voltam.
+- `Vigia.kt` pergunta pelo vídeo ao servidor a cada 5 s, com um aviso fixo (exigência do Android) e o processador acordado, por no máximo 40 min. Não há Firebase. Quando o pedido foi para o
+  Claude, `espera` ("estado/versão") diz o que ainda não é resposta.
+- Todo ano o Android muda essas regras: o teste na nuvem roda no 14 e no 16.
+
 ## 3. Verificação local
 ```bash
 cd /root/vixya_app/app && /root/flutter/bin/flutter pub get && /root/flutter/bin/flutter analyze lib test   # "No issues found!"
@@ -47,8 +55,8 @@ cd /root/vixya_app/app && /root/flutter/bin/flutter pub get && /root/flutter/bin
 python3 /root/vixya/scripts/guarda_docs.py           # docs e versão dos dois repositórios
 ```
 - **Android de verdade, na nuvem:** push num ramo `teste/*` roda `.github/workflows/testar-no-android.yml` (~20 min, não mexe no APK publicado): corta vídeos num Android
-  emulado, recebe um "Compartilhar" e salva na galeria. **Obrigatório se mexeu em `corte/`, `celular.dart` ou `nativo/`.** O artefato `android` traz as medidas, os quadros e as
-  fotos da tela: olhar, porque foi olhando que se acharam os quadros pretos.
+  emulado, recebe um "Compartilhar", salva na galeria, grava outro app, envia e espera o aviso. **Obrigatório se mexeu em `corte/`, `celular.dart` ou `nativo/`.** Os artefatos
+  `android-34` e `android-36` trazem as medidas, os quadros e as fotos da tela: olhar, porque foi olhando que se acharam os quadros pretos.
 - **Ver as telas sem celular:** `TELAS=<pasta> CAPAS=<pasta> flutter test` grava cada uma como imagem crua (`nome.LARGURAxALTURA.rgba`, converter com PIL).
   Mudança grande de visual: mostrar as imagens ao dono antes de publicar.
 - **App contra o servidor de verdade:** `/root/vixya/tools/contrato_app.py`, quando mexer em `api.dart` ou `store.dart`.
@@ -72,8 +80,8 @@ Fica em `/root/vixya/AGENTS.md` §7, para não haver dois. A versão em vigor es
 
 ## 8. Referência
 - **Abas:** Apps (o próximo passo e um cartão por app do dono; dentro, os vídeos dele e o que o Vixya sabe), Cortar, Vídeos (todos, com filtro) e Ajustes.
-- **Caminho de um vídeo:** Novo vídeo (frase e mídia; a gravação é aparada e reduzida no celular antes de subir) → "Falta o roteiro" (copia o pedido para o Claude) → prévia →
-  finalizar, editar as cenas ou pedir mudança → salvar.
+- **Caminho de um vídeo:** Novo vídeo (frase e mídia; a tela pode ser gravada ali mesmo, e a gravação é aparada e reduzida no celular antes de subir) → roteiro (o servidor escreve; se
+  não puder, "Falta o roteiro" copia o pedido para o Claude) → prévia → finalizar, editar as cenas ou pedir mudança → salvar ou compartilhar, com o texto do post.
 - **Cortar:** qualquer vídeo do celular. Fita debaixo da agulha; começar, terminar, dividir, apagar, puxar as pontas; formato, título, velocidade, som, juntar, ordem, foto; salvar
   inteiro ou em partes de 30, 60 ou 90 s, no álbum Vixya da galeria.
 - **Compartilhar → Vixya:** vídeo e foto de qualquer app. O app pergunta se é para cortar ou para virar vídeo de um dos apps.

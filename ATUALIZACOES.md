@@ -2,6 +2,14 @@
 
 Topo = mais recente. Reconstruído em 2026-12-22 a partir do histórico do git. Melhorias só do servidor não pedem versão nova do app.
 
+## v0.4.0 — 2026-12-23
+**Gravar a tela pelo Vixya.** Em "Novo vídeo", toque em "Gravar agora": o Vixya abre o seu app e grava enquanto você usa. Ao voltar, a gravação já está lá, sem o começo e o fim que
+sobram.
+**Aviso no celular** quando a prévia ou o vídeo fica pronto, mesmo com o app fechado. Toque nele, e o vídeo abre.
+**Texto do post:** com o vídeo pronto, o botão traz a legenda e as hashtags, e dá para mudar. Ao compartilhar, o texto já vai copiado: é só colar.
+**Roteiro sem sair do app:** com a chave gratuita do Google ligada no servidor, o Vixya olha as telas e escreve o roteiro sozinho, e "Pedir mudança" refaz a prévia ali mesmo. Sem ela,
+ou quando a cota do dia acaba, o roteiro continua com o Claude, e o app diz por quê.
+
 ## v0.3.0 — 2026-12-23
 **Aba nova: Cortar.** Serve para qualquer vídeo que esteja no celular: gravado, recebido ou baixado da internet. Arraste a fita até o ponto e toque em "Começa aqui", "Termina aqui",
 "Dividir" ou "Apagar pedaço". Dá para juntar vídeos, deixar em pé para Shorts e Reels, pôr título, mudar a velocidade, tirar o som e dividir em partes para o Status. Nada é
