@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""Põe no AndroidManifest gerado pelo `flutter create` o que o Vixya precisa."""
+import sys
+import xml.etree.ElementTree as ET
+
+A = "http://schemas.android.com/apk/res/android"
+ET.register_namespace("android", A)
+arquivo = sys.argv[1]
+arvore = ET.parse(arquivo)
+raiz = arvore.getroot()
+app = raiz.find("application")
+
+
+def attr(nome: str) -> str:
+    return f"{{{A}}}{nome}"
+
+
+# O `flutter create` só põe INTERNET nos manifestos de teste: sem isto o APK nasce sem rede.
+for permissao, extra in {
+    "INTERNET": {},
+    "RECORD_AUDIO": {},                                # gravar a própria voz
+    "WRITE_EXTERNAL_STORAGE": {"maxSdkVersion": "29"},  # galeria, só no Android antigo
+}.items():
+    nome = f"android.permission.{permissao}"
+    if all(p.get(attr("name")) != nome for p in raiz.findall("uses-permission")):
+        p = ET.Element("uses-permission", {attr("name"): nome, **{attr(k): v for k, v in extra.items()}})
+        raiz.insert(0, p)
+
+app.set(attr("label"), "Vixya")
+app.set(attr("usesCleartextTraffic"), "true")
+
+# "Compartilhar -> Vixya". singleTask: abre o app que já está aberto, em vez de um segundo.
+principal = next(a for a in app.findall("activity") if a.get(attr("name")) == ".MainActivity")
+principal.set(attr("launchMode"), "singleTask")
+for acao in ("SEND", "SEND_MULTIPLE"):
+    filtro = ET.SubElement(principal, "intent-filter")
+    ET.SubElement(filtro, "action", {attr("name"): f"android.intent.action.{acao}"})
+    ET.SubElement(filtro, "category", {attr("name"): "android.intent.category.DEFAULT"})
+    for tipo in ("video/*", "image/*"):
+        ET.SubElement(filtro, "data", {attr("mimeType"): tipo})
+
+ET.indent(arvore, "    ")
+arvore.write(arquivo, encoding="utf-8", xml_declaration=True)
+print(ET.tostring(raiz, encoding="unicode"))

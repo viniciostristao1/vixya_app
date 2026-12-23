@@ -1,10 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 
 import '../api.dart';
+import '../celular.dart';
 import '../i18n.dart';
 import '../store.dart';
 import '../theme.dart';
@@ -39,16 +39,16 @@ class _NewVideoScreenState extends State<NewVideoScreen> {
   }
 
   /// Copia o arquivo escolhido para a pasta privada: a galeria não a varre, então nada se duplica.
-  Future<File> _guardar(XFile x) async {
+  Future<File> _guardar(Midia m) async {
     await Store.envios.create(recursive: true);
     await File('${Store.envios.path}/.nomedia').create();
-    return File(x.path).copy('${Store.envios.path}/${DateTime.now().microsecondsSinceEpoch}_${x.name}');
+    return Celular.copiar(m, File('${Store.envios.path}/${DateTime.now().microsecondsSinceEpoch}_${m.nome}'));
   }
 
   Future<void> _escolherVideo() async {
-    final x = await ImagePicker().pickVideo(source: ImageSource.gallery);
-    if (x == null) return;
-    final f = await _guardar(x);
+    final m = (await Celular.escolher()).firstOrNull;
+    if (m == null) return;
+    final f = await _guardar(m);
     final c = VideoPlayerController.file(f);
     try {
       await c.initialize();
@@ -62,8 +62,7 @@ class _NewVideoScreenState extends State<NewVideoScreen> {
   }
 
   Future<void> _escolherPrints() async {
-    final xs = await ImagePicker().pickMultiImage();
-    final novos = [for (final x in xs) await _guardar(x)];
+    final novos = [for (final m in await Celular.escolher(video: false, varios: true)) await _guardar(m)];
     if (mounted) setState(() => _prints.addAll(novos));
   }
 

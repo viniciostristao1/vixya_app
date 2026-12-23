@@ -31,49 +31,12 @@ jobs:
         with:
           channel: stable
 
-      # gera android/ (e outros) a partir do pubspec; depois restaura nosso codigo
-      - name: Gerar scaffold de plataforma
-        working-directory: app
-        run: |
-          flutter --version
-          flutter create --platforms=android --org com.vinyapps --project-name vixya_app .
-          git checkout -- lib pubspec.yaml || true
-          # app em compileSdk 36 / minSdk 23 (belt-and-suspenders)
-          sed -i -E 's/compileSdk *= *flutter\.compileSdkVersion/compileSdk = 36/' android/app/build.gradle.kts
-          sed -i -E 's/minSdk *= *flutter\.minSdkVersion/minSdk = 23/' android/app/build.gradle.kts
-          # CRUCIAL: flutter create poe a permissao INTERNET so nos manifestos de debug/profile,
-          # NAO no main -> APK release nasce SEM acesso a rede (erro "Operation not permitted errno=1").
-          grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml || \
-            sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
-          # salvar vídeo na galeria (plugin gal): Android <=29 exige WRITE_EXTERNAL_STORAGE
-          grep -q 'WRITE_EXTERNAL_STORAGE' android/app/src/main/AndroidManifest.xml || \
-            sed -i 's|<application|<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>\n    <application|' android/app/src/main/AndroidManifest.xml
-          # gravar a própria voz (plugin record): microfone
-          grep -q 'RECORD_AUDIO' android/app/src/main/AndroidManifest.xml || \
-            sed -i 's|<application|<uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <application|' android/app/src/main/AndroidManifest.xml
-          sed -i 's/<application/<application android:usesCleartextTraffic="true"/' android/app/src/main/AndroidManifest.xml
-          # nome do app na tela inicial = "Vixya" (nao "vixya_app")
-          sed -i -E 's/android:label="[^"]*"/android:label="Vixya"/' android/app/src/main/AndroidManifest.xml
-          echo "== manifesto final =="; grep -E "uses-permission|android:label|<application" android/app/src/main/AndroidManifest.xml
+      - name: Gerar o android/ e as dependências
+        run: bash app/nativo/preparar_android.sh
 
-      - name: Dependências
-        working-directory: app
-        run: |
-          flutter pub get
-          # plugins compilam com flutter.compileSdkVersion (35); alguns exigem 36 -> forca 36
-          # varios plugins FIXAM compileSdk baixo (ex.: file_picker=34); forca 36 em todos
-          find ~/.pub-cache -type f -name build.gradle -path '*/android/*' -exec sed -i -E 's/(compileSdk(Version)?)[[:space:]]+(flutter\.compileSdkVersion|[0-9]+)/\1 36/g' {} +
-          find ~/.pub-cache -type f -name build.gradle.kts -path '*/android/*' -exec sed -i -E 's/(compileSdk)[[:space:]]*=[[:space:]]*(flutter\.compileSdkVersion|[0-9]+)/\1 = 36/g' {} +
-          echo "file_picker apos patch:"; grep -rn 'compileSdk' ~/.pub-cache/hosted/pub.dev/file_picker-*/android/build.gradle || true
-          # gera os icones do launcher a partir de assets/icon/icon.png
-          echo "== gerando icone do app =="
-          dart run flutter_launcher_icons
-          ls -la android/app/src/main/res/mipmap-xxxhdpi/ || true
-
-      # o `flutter create` deixa um teste de exemplo em test/: rodar só os nossos
       - name: Testes
         working-directory: app
-        run: flutter test test/telas_test.dart
+        run: flutter test
 
       - name: Build APK (release, universal, assinado com chave fixa)
         working-directory: app
@@ -94,7 +57,7 @@ jobs:
           gh release delete latest -y --cleanup-tag 2>/dev/null || true
           gh release create latest app/build/app/outputs/flutter-apk/app-release.apk \
             --title "Vixya — APK mais recente" \
-            --notes "Baixe o app-release.apk e instale no Android (permita 'instalar de fontes desconhecidas'). Depois abra Configurações no app e informe a URL do backend + o token."
+            --notes "Baixe o app-release.apk e instale por cima da versão que já está no celular."
 
       - name: APK tambem como artifact
         uses: actions/upload-artifact@v4

@@ -1,9 +1,7 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../api.dart';
+import '../celular.dart';
 import '../i18n.dart';
 import '../store.dart';
 import '../theme.dart';
@@ -42,12 +40,10 @@ class _EditAppScreenState extends State<EditAppScreen> {
   }
 
   Future<void> _trocarIcone() async {
-    final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 512, maxHeight: 512);
-    if (x == null) return;
-    final nome = '${DateTime.now().millisecondsSinceEpoch}.png';
-    final destino = Store.iconFile(nome);
-    await destino.parent.create(recursive: true);
-    await File(x.path).copy(destino.path);
+    final m = (await Celular.escolher(video: false)).firstOrNull;
+    if (m == null) return;
+    final nome = '${DateTime.now().millisecondsSinceEpoch}.${m.extensao}';
+    await Celular.copiar(m, Store.iconFile(nome));
     if (mounted) setState(() => _app.icone = nome);
   }
 
