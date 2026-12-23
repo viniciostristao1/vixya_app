@@ -14,11 +14,19 @@ curl -s "$pc/foto?release1_recebeu"
 adb shell input tap 400 2041 # Cortar um vídeo
 sleep 15
 curl -s "$pc/foto?release2_cortador"
+adb shell input swipe 850 1718 700 1718 400 # anda um pouco com a fita
+sleep 3
+adb shell input tap 929 2042 # Termina aqui: um corte curto, que o emulador monta depressa
+sleep 2
 adb shell input tap 910 209 # Salvar
 sleep 4
 adb shell input tap 540 2217 # Salvar na galeria
-sleep 40
+for _ in $(seq 1 40); do
+  sleep 6
+  curl -s "$pc/galeria" >saida/release_galeria.txt
+  grep -q 'Vixya/' saida/release_galeria.txt && break
+done
 curl -s "$pc/foto?release3_salvo"
-curl -s "$pc/galeria" | tee saida/release_galeria.txt
+cat saida/release_galeria.txt
 grep -q 'Vixya/' saida/release_galeria.txt
 echo "release: ok"
