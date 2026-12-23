@@ -16,7 +16,7 @@ sleep 15
 curl -s "$pc/foto?release2_cortador"
 adb shell input tap 910 209 # Salvar
 sleep 4
-adb shell input tap 533 2088 # Salvar na galeria
+adb shell input tap 540 2217 # Salvar na galeria
 sleep 40
 curl -s "$pc/foto?release3_salvo"
 curl -s "$pc/galeria" | tee saida/release_galeria.txt
