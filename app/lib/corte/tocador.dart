@@ -62,7 +62,7 @@ class Tocador extends ChangeNotifier {
     tocando = false;
     _relogio.stop();
     player?.pause();
-    if (!_fechado) notifyListeners();
+    notifyListeners();
   }
 
   Future<void> _ajustar(VideoPlayerController c) async {
@@ -155,6 +155,12 @@ class Tocador extends ChangeNotifier {
     } else {
       _buscar();
     }
+  }
+
+  /// Resposta que chega depois de a tela fechar não tem a quem avisar.
+  @override
+  void notifyListeners() {
+    if (!_fechado) super.notifyListeners();
   }
 
   @override

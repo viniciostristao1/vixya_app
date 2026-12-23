@@ -118,7 +118,7 @@ class _SaveCutSheetState extends State<SaveCutSheet> {
                     child: Icon(Icons.check_circle_rounded, size: 30, color: Color(0xFFA6DDB8)),
                   ),
                 Expanded(child: Text(tr(pronto ? 'salvoGaleria' : 'salvarCorte'), style: titulo(25))),
-                Text(relogio(widget.projeto.duracaoFinal), style: const TextStyle(fontSize: 16, color: Cores.suave)),
+                Text(relogio(widget.projeto.duracaoFinal, decimo: widget.projeto.duracaoFinal < 60), style: const TextStyle(fontSize: 16, color: Cores.suave)),
               ]),
               if (pronto || salvando)
                 Padding(

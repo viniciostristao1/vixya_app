@@ -53,7 +53,7 @@ class Quadros extends ChangeNotifier {
       _naoVem.addAll(minhas);
       _pedindo = {};
       _geral = false;
-      if (!_fechado) notifyListeners();
+      notifyListeners();
     }
 
     _pedido = Motor.atual
@@ -72,6 +72,12 @@ class Quadros extends ChangeNotifier {
       _prontos.remove(_prontos.keys.first)!.dispose();
     }
     notifyListeners();
+  }
+
+  /// Resposta que chega depois de a tela fechar não tem a quem avisar.
+  @override
+  void notifyListeners() {
+    if (!_fechado) super.notifyListeners();
   }
 
   @override

@@ -25,8 +25,8 @@ class CutTab extends StatelessWidget {
   Future<void> _continuar(BuildContext context, Projeto p) async {
     try {
       // o endereço de um vídeo recebido por "Compartilhar" deixa de valer quando o app fecha
-      for (final t in p.trechos) {
-        await Motor.atual.abrir(t.fonte.uri, t.fonte.nome);
+      for (final f in {for (final t in p.trechos) t.fonte.uri: t.fonte}.values) {
+        await Motor.atual.abrir(f.uri, f.nome);
       }
     } on MotorErro {
       Store.corte.value = null;

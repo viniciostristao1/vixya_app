@@ -35,6 +35,10 @@ jobs:
       - name: Gerar o android/ e as dependências
         run: bash app/nativo/preparar_android.sh
 
+      - name: APK final (release)
+        working-directory: app
+        run: flutter build apk --release --target-platform android-x64
+
       - name: Vídeos de teste
         run: |
           sudo apt-get update -q && sudo apt-get install -yq ffmpeg

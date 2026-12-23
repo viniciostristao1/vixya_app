@@ -316,18 +316,19 @@ class _CutScreenState extends State<CutScreen> with SingleTickerProviderStateMix
         final f = _p.trechos[_tocador.atual.clamp(0, _p.trechos.length - 1)].fonte;
         final janela = _p.encaixe(f, tela);
         final sobra = Offset(janela.width - tela.width, janela.height - tela.height);
+        final enquadra = !_p.inteiro && (sobra.dx > 1 || sobra.dy > 1);
         final player = _tocador.player;
         return Center(
           child: GestureDetector(
             onTap: () => _tocador.tocando ? _tocador.pausar() : _tocador.tocar(),
             // enquadrar: o vídeo anda com o dedo, no único lado em que passa da tela
-            onPanUpdate: sobra.dx < 1 && sobra.dy < 1 || _p.inteiro
-                ? null
-                : (d) => _por(
-                    _p.com(
-                        foco: (_p.foco - 2 * (sobra.dx > sobra.dy ? d.delta.dx / sobra.dx : d.delta.dy / sobra.dy))
-                            .clamp(-1.0, 1.0)),
-                    null),
+            onPanStart: enquadra ? (_) => _voltas.add((_p, _tocador.t)) : null,
+            onPanUpdate: enquadra
+                ? (d) => setState(() => _p = _p.com(
+                    foco: (_p.foco - 2 * (sobra.dx > sobra.dy ? d.delta.dx / sobra.dx : d.delta.dy / sobra.dy))
+                        .clamp(-1.0, 1.0)))
+                : null,
+            onPanEnd: enquadra ? (_) => _por(_p, null) : null,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(16),
               child: SizedBox.fromSize(
@@ -375,6 +376,7 @@ class _CutScreenState extends State<CutScreen> with SingleTickerProviderStateMix
             child: ListenableBuilder(
               listenable: _tocador,
               builder: (_, _) => Text(relogio(_tocador.t, decimo: true),
+                  key: const Key('agulha'),
                   style: const TextStyle(
                       fontSize: 21, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()])),
             ),
@@ -383,7 +385,7 @@ class _CutScreenState extends State<CutScreen> with SingleTickerProviderStateMix
           const Spacer(),
           SizedBox(
             width: 64,
-            child: Text(relogio(_p.duracaoFinal),
+            child: Text(relogio(_p.duracaoFinal, decimo: _p.duracaoFinal < 60),
                 textAlign: TextAlign.center, style: const TextStyle(fontSize: 15, color: Cores.suave)),
           ),
         ]),

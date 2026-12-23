@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -29,6 +30,7 @@ class _NewVideoScreenState extends State<NewVideoScreen> {
   final _frase = TextEditingController();
   Projeto? _gravacao; // lida no lugar em que está; só vira arquivo na hora de enviar
   final _prints = <File>[];
+  int _escolhidos = 0; // só cresce: tirar um print não pode dar o nome dele a outro
   File? _voz;
   Jeito _jeito = Store.jeito.copy();
   (String, double)? _andamento; // o que está fazendo e quanto já fez
@@ -55,7 +57,7 @@ class _NewVideoScreenState extends State<NewVideoScreen> {
         if (fontes.isNotEmpty) _gravacao = Projeto.de(fontes.first);
       } else {
         // o nome aparece no roteiro: "print2.jpg" diz mais que o nome da galeria
-        _prints.add(await Celular.copiar(m, File('${_pasta.path}/print${_prints.length + 1}.${m.extensao}')));
+        _prints.add(await Celular.copiar(m, File('${_pasta.path}/print${++_escolhidos}.${m.extensao}')));
       }
       if (!mounted) return;
       setState(() {});
@@ -94,9 +96,20 @@ class _NewVideoScreenState extends State<NewVideoScreen> {
     try {
       return await Motor.atual.exportar(p, f, saida: Saida.envio, aoAndar: (x) => _andar('preparando', x)).then((_) => f);
     } on MotorErro {
-      final t = p.trechos.single;
-      if (t.dur < t.fonte.duracao - .1) rethrow;
-      return Celular.copiar(Midia(t.fonte.uri, t.fonte.nome), f); // sem corte, vai o original
+      final f0 = p.trechos.first.fonte;
+      if (p.trechos.length > 1 || p.duracao < f0.duracao - .1) rethrow;
+      return Celular.copiar(Midia(f0.uri, f0.nome), f); // sem corte, vai o original
+    }
+  }
+
+  /// Sem print, a capa até o servidor ter a dele é um quadro da gravação.
+  Future<void> _capa(String id) async {
+    if (_gravacao case final p? when _prints.isEmpty) {
+      final t = p.trechos.first, tamanho = t.fonte.tamanho * (360 / t.fonte.tamanho.width);
+      try {
+        final (_, jpg) = await Motor.atual.quadros(t.fonte, [t.ini + t.dur / 2], tamanho).first;
+        await Store.capaDeEnvio(id, jpg);
+      } catch (_) {/* o vídeo já foi mandado: a lista mostra o desenho padrão */}
     }
   }
 
@@ -117,13 +130,9 @@ class _NewVideoScreenState extends State<NewVideoScreen> {
         aoAndar: (x) => _andar('enviando', x),
       );
       await Store.addJob(id, projectId: widget.app?.projectId ?? '', objective: _frase.text, midia: _pasta);
-      if (_gravacao case final p? when _prints.isEmpty) {
-        final t = p.trechos.first;
-        final tamanho = t.fonte.tamanho * (360 / t.fonte.tamanho.width);
-        await Store.capaDeEnvio(id, await Motor.atual.quadros(t.fonte, [t.ini + .5], tamanho).first.then((q) => q.$2));
-      }
+      await _capa(id);
       if (mounted) {
-        await Navigator.pushReplacement(context, MaterialPageRoute<void>(builder: (_) => VideoScreen(id)));
+        unawaited(Navigator.pushReplacement(context, MaterialPageRoute<void>(builder: (_) => VideoScreen(id))));
       }
     } on Object catch (e) {
       if (!mounted) return;

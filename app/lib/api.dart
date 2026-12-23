@@ -128,7 +128,9 @@ class Api {
   /// Baixa direto para o arquivo, sem segurar o vídeo na memória. Só aparece em [dest] inteiro, e
   /// dois pedidos do mesmo arquivo viram um só.
   static Future<File> download(String path, File dest) =>
-      _baixando[dest.path] ??= _baixar(path, dest).whenComplete(() => _baixando.remove(dest.path));
+      _baixando[dest.path] ??= _baixar(path, dest).whenComplete(() {
+        _baixando.remove(dest.path); // com chaves: devolvido, o `whenComplete` esperaria por ele mesmo
+      });
 
   static Future<File> _baixar(String path, File dest) async {
     final parcial = File('${dest.path}.parcial');

@@ -32,6 +32,8 @@ app.set(attr("usesCleartextTraffic"), "true")
 # "Compartilhar -> Vixya". singleTask: abre o app que já está aberto, em vez de um segundo.
 principal = next(a for a in app.findall("activity") if a.get(attr("name")) == ".MainActivity")
 principal.set(attr("launchMode"), "singleTask")
+# sem isto o Flutter trata o endereço do vídeo recebido como o de uma página do app
+ET.SubElement(principal, "meta-data", {attr("name"): "flutter_deeplinking_enabled", attr("value"): "false"})
 for acao in ("SEND", "SEND_MULTIPLE"):
     filtro = ET.SubElement(principal, "intent-filter")
     ET.SubElement(filtro, "action", {attr("name"): f"android.intent.action.{acao}"})

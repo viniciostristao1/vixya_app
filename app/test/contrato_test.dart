@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vixya_app/api.dart';
 import 'package:vixya_app/config.dart';
+import 'package:vixya_app/roteiro.dart';
 import 'package:vixya_app/store.dart';
 
 /// O app contra o servidor de verdade. Quem sobe o servidor e roda isto é
@@ -41,11 +42,28 @@ void main() {
     }
 
     expect((await esperar('WAITING_SCRIPT')).esperaRoteiro, isTrue);
-    await Api.requestVersion(id, plan: {'duration': 2, 'scenes': [{'source': 'video1', 'duration': 2}]});
+    await Api.requestVersion(id, plan: {
+      'duration': 5,
+      'look': 'warm',
+      'scenes': [
+        {'source': 'gravacao.mp4', 'start': 1, 'end': 4, 'effects': [{'op': 'circle', 'target_text': '6,99', 'x': null}]},
+        {'source': 'print1.jpg', 'duration': 2, 'transition_out': 'whip', 'effects': <Object>[]},
+      ],
+      'voice_segments': [{'text': 'Oi', 'start': 3.2, 'end': null}],
+    });
     final previa = await esperar('WAITING_APPROVAL');
     expect((previa.version, previa.duration), (2, 14.2));
     expect(Store.coverOf(previa)!.readAsStringSync(), 'capa');
-    expect((await Api.getPlan(id))!['duration'], 2);
+    // editar as cenas no app: o servidor confere o plano com as regras do render
+    final r = Roteiro.de((await Api.getPlan(id))!)..mover(1, 0);
+    r.cenas[1]
+      ..comecarEm(2)
+      ..efeitos.add({'op': 'caption', 'text': 'Mais barato'});
+    r.cenas.add(Cena.nova('print1.jpg')..falas.add(Fala('Baixe')));
+    await Api.requestVersion(id, plan: r.toJson());
+    expect((await esperar('WAITING_APPROVAL')).version, 3);
+    final p = (await Api.getPlan(id))!;
+    expect((p['duration'], p['look'], (p['voice_segments'] as List).length), (7.5, 'warm', 2));
     await Api.approve(id);
     final pronto = await esperar('COMPLETED');
     final video = await Api.download('/jobs/$id/video', Store.videoFile(id));

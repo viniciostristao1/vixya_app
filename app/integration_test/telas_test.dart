@@ -7,7 +7,9 @@ import 'package:vixya_app/celular.dart';
 import 'package:vixya_app/config.dart';
 import 'package:vixya_app/corte/fita.dart';
 import 'package:vixya_app/main.dart';
+import 'package:vixya_app/screens/edit_video_screen.dart';
 import 'package:vixya_app/store.dart';
+import 'package:vixya_app/theme.dart';
 
 const _pc = 'http://10.0.2.2:8123';
 
@@ -35,10 +37,9 @@ void main() {
     }
 
     Future<void> foto(String nome) => http.get(Uri.parse('$_pc/foto?$nome'));
-    String agulha() => t
-        .widget<Text>(find.byWidgetPredicate((w) => w is Text && RegExp(r'^\d+:\d\d,\d$').hasMatch(w.data ?? '')))
-        .data!;
+    String agulha() => t.widget<Text>(find.byKey(const Key('agulha'))).data!;
 
+    await t.pump(const Duration(seconds: 2));
     await foto('tela1_inicio');
     await http.get(Uri.parse('$_pc/compartilhar?baixado.mp4'));
     await esperar(find.text('O que fazer com ele?'));
@@ -88,4 +89,31 @@ void main() {
     final galeria = (await http.get(Uri.parse('$_pc/galeria'))).body;
     expect(galeria, contains('Vixya'), reason: galeria);
   }, timeout: const Timeout(Duration(minutes: 9)));
+
+  testWidgets('a cena de um vídeo montado', (t) async {
+    final f = Store.midiaDe('v1', 'gravacao.mp4')..parent.createSync(recursive: true);
+    f.writeAsBytesSync((await http.get(Uri.parse('$_pc/tela.mp4'))).bodyBytes);
+    await t.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: temaVixya(),
+      home: const EditVideoScreen(jobId: 'v1', plano: {
+        'duration': 5.0,
+        'scenes': [
+          {'source': 'gravacao.mp4', 'start': 1.0, 'duration': 2.0, 'effects': [{'op': 'text', 'text': 'Primeira'}]},
+          {'source': 'gravacao.mp4', 'start': 6.0, 'duration': 3.0, 'effects': [{'op': 'text', 'text': 'Segunda'}]},
+        ],
+        'voice_segments': [{'text': 'Fala da segunda', 'start': 2.0}],
+      }),
+    ));
+    await t.pump(const Duration(seconds: 6));
+    await http.get(Uri.parse('$_pc/foto?cena1_lista'));
+    await t.tap(find.text('Segunda'));
+    await t.pump(const Duration(seconds: 12));
+    await http.get(Uri.parse('$_pc/foto?cena2_aberta'));
+    await t.timedDrag(find.byType(Fita), const Offset(120, 0), const Duration(milliseconds: 900));
+    await t.pump(const Duration(seconds: 6));
+    await http.get(Uri.parse('$_pc/foto?cena3_outro_momento'));
+    expect(find.text('Fala da segunda'), findsOneWidget);
+    expect(find.text('3,0 s'), findsOneWidget);
+  }, timeout: const Timeout(Duration(minutes: 4)));
 }

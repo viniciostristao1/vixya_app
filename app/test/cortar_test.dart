@@ -23,11 +23,10 @@ void main() {
   final inteira = Projeto.de(serra);
 
   /// O tempo debaixo da agulha, como está escrito na tela.
-  String agulha(WidgetTester t) =>
-      t.widget<Text>(find.byWidgetPredicate((w) => w is Text && RegExp(r'^\d+:\d\d,\d$').hasMatch(w.data ?? ''))).data!;
+  String agulha(WidgetTester t) => t.widget<Text>(find.byKey(const Key('agulha'))).data!;
 
   Future<void> irPara(WidgetTester t, String minuto) async {
-    await t.tap(find.text(agulha(t)));
+    await t.tap(find.byKey(const Key('agulha')));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField), minuto);
     await t.tap(find.text('Ir'));
@@ -202,6 +201,18 @@ void main() {
     expect(vistos, containsAll(['0:01,0', '0:03,0']));
     expect(agulha(t), '0:04,0');
     expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+  });
+
+  teste('enquadrar com o dedo, e desfazer', (t) async {
+    await preparar();
+    await mostrar(t, CutScreen(inteira.com(formato: Formato.emPe)));
+    await t.drag(find.byType(ClipRRect).first, const Offset(80, 0)); // o vídeo vai para a direita: aparece a esquerda
+    await t.pumpAndSettle();
+    expect(Store.corte.value!.foco, inExclusiveRange(-1, -.1));
+    await t.tap(find.byIcon(Icons.undo_rounded));
+    await t.pumpAndSettle();
+    expect(Store.corte.value!.foco, 0);
+    await t.pump(const Duration(seconds: 1));
   });
 
   teste('formato, velocidade, som e título', (t) async {
