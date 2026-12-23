@@ -2,6 +2,11 @@
 
 Topo = mais recente. Reconstruído em 2026-12-22 a partir do histórico do git. Melhorias só do servidor não pedem versão nova do app.
 
+## v0.2.0 — 2026-12-23
+Aplicativo todo redesenhado, em volta dos seus apps. Cada app ganha um cartão com a capa do último vídeo e o botão "Novo vídeo". Para pedir um vídeo, basta a frase e os
+arquivos: voz, música e formato já vêm escolhidos. O envio mostra a porcentagem. O app diz quando falta o roteiro e copia o pedido para você colar no Claude. Os vídeos prontos
+ficam guardados no aparelho. Ícone novo, sem neon.
+
 ## v0.1.29 — 2026-09-15
 Na voz da IA, dá para dizer quando cada fala termina e distribuir as falas pelo vídeo. A duração do vídeo aparece na tela.
 

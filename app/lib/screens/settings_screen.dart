@@ -4,6 +4,8 @@ import '../api.dart';
 import '../config.dart';
 import '../i18n.dart';
 import '../theme.dart';
+import '../versao.dart';
+import '../widgets/pecas.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -12,157 +14,140 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  final _url = TextEditingController(text: Config.backendUrl);
-  final _token = TextEditingController(text: Config.token);
-  String? _msg;
-  bool _busy = false;
-  bool _themesExpanded = false;
-  bool _langsExpanded = false;
+  final _endereco = TextEditingController(text: Config.backendUrl);
+  final _codigo = TextEditingController(text: Config.token);
+  bool? _conectado; // null = verificando
+  bool _avancado = false;
 
-  Future<void> _test() async {
-    setState(() { _busy = true; _msg = null; });
-    await Config.save(_url.text, _token.text);
-    try {
-      final h = await Api.health();
-      setState(() => _msg = tr('connected', {'n': '${h['disk_free_gb']}'}));
-    } catch (e) {
-      setState(() => _msg = tr('notConnected', {'e': '$e'}));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _restore() async {
-    setState(() { _busy = true; _msg = null; });
-    await Config.clearSaved();
-    await Config.refreshFromRemote(force: true);
-    _url.text = Config.backendUrl;
-    _token.text = Config.token;
-    try {
-      final h = await Api.health();
-      setState(() => _msg = tr('restored', {'n': '${h['disk_free_gb']}'}));
-    } catch (e) {
-      setState(() => _msg = tr('restoredFail', {'e': '$e'}));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Widget _themeTile(VixyaTheme t) {
-    final selected = themeCtrl.current.value.id == t.id;
-    return Card(
-      child: ListTile(
-        onTap: () async {
-          await themeCtrl.set(t);
-          if (mounted) setState(() {});
-        },
-        leading: Container(
-          width: 46,
-          height: 46,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(11),
-            gradient: LinearGradient(colors: t.btnGradient ?? [t.primary, t.accent]),
-            boxShadow: t.glow
-                ? [BoxShadow(color: t.primary.withValues(alpha: .28), blurRadius: 6, spreadRadius: -2)]
-                : null,
-          ),
-        ),
-        title: Text(t.name),
-        subtitle: t.tag.isNotEmpty ? Text(t.tag) : null,
-        trailing: selected ? Icon(Icons.check_circle, color: t.primary) : null,
-      ),
-    );
-  }
-
-  Widget _langTile(AppLanguage l) {
-    final selected = langCtrl.current.value == l;
-    return Card(
-      child: ListTile(
-        onTap: () async {
-          await langCtrl.set(l);
-          if (mounted) setState(() {});
-        },
-        leading: Container(
-          width: 46,
-          height: 46,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface,
-            borderRadius: BorderRadius.circular(11),
-            border: Border.all(color: selected ? Theme.of(context).colorScheme.primary : Colors.transparent, width: 2),
-          ),
-          child: Text(l.flag, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-        ),
-        title: Text(l.label),
-        subtitle: Text(l.code.toUpperCase()),
-        trailing: selected ? Icon(Icons.check_circle, color: Theme.of(context).colorScheme.primary) : null,
-      ),
-    );
+  @override
+  void initState() {
+    super.initState();
+    _verificar();
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(tr('settings'))),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Card(
-            child: ExpansionTile(
-              title: Text(tr('themes'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-              subtitle: Text(themeCtrl.current.value.name, style: TextStyle(color: themeCtrl.current.value.muted, fontSize: 12)),
-              trailing: Icon(_themesExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down),
-              onExpansionChanged: (v) => setState(() => _themesExpanded = v),
-              initiallyExpanded: _themesExpanded,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              collapsedShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-              children: kThemes.map(_themeTile).toList(),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Card(
-            child: ExpansionTile(
-              title: Text(tr('languages'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-              subtitle: Text(langCtrl.current.value.label, style: TextStyle(color: themeCtrl.current.value.muted, fontSize: 12)),
-              trailing: Icon(_langsExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down),
-              onExpansionChanged: (v) => setState(() => _langsExpanded = v),
-              initiallyExpanded: _langsExpanded,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              collapsedShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-              children: AppLanguage.values.map(_langTile).toList(),
-            ),
-          ),
-          const Divider(height: 32),
-          Text(tr('backendUrl')),
-          const SizedBox(height: 6),
-          TextField(controller: _url, keyboardType: TextInputType.url,
-              decoration: const InputDecoration(hintText: 'https://seu-servidor:8090', border: OutlineInputBorder())),
-          const SizedBox(height: 16),
-          Text(tr('token')),
-          const SizedBox(height: 6),
-          TextField(controller: _token, obscureText: true,
-              decoration: const InputDecoration(border: OutlineInputBorder())),
-          const SizedBox(height: 24),
-          FilledButton(
-            onPressed: _busy ? null : () async {
-              await Config.save(_url.text, _token.text);
-              if (mounted) Navigator.pop(context);
-            },
-            child: Text(tr('save')),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton(onPressed: _busy ? null : _test, child: Text(tr('testConnection'))),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: _busy ? null : _restore,
-            icon: const Icon(Icons.refresh),
-            label: Text(tr('restoreAuto')),
-          ),
-          if (_msg != null) Padding(padding: const EdgeInsets.only(top: 16), child: Text(_msg!)),
-        ],
-      ),
-    );
+  void dispose() {
+    _endereco.dispose();
+    _codigo.dispose();
+    super.dispose();
   }
+
+  Future<void> _verificar() async {
+    setState(() => _conectado = null);
+    var ok = true;
+    try {
+      await Api.health();
+    } on ApiError {
+      ok = false;
+    }
+    if (mounted) setState(() => _conectado = ok);
+  }
+
+  Future<void> _salvar() async {
+    await Config.save(_endereco.text, _codigo.text);
+    await _verificar();
+  }
+
+  Future<void> _voltarAoPadrao() async {
+    await Config.clearSaved();
+    await Config.refreshFromRemote(force: true);
+    _endereco.text = Config.backendUrl;
+    _codigo.text = Config.token;
+    await _verificar();
+  }
+
+  Widget _bloco(String nome, List<Widget> filhos) => Container(
+        margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(22)),
+        child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [Text(tr(nome), style: titulo(19)), const SizedBox(height: 12), ...filhos]),
+      );
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 18, 20, 24), children: [
+          Text(tr('abaAjustes'), style: titulo(35)),
+          const SizedBox(height: 18),
+          _bloco('comoFunciona', [
+            for (final (i, t) in [
+              (Icons.videocam_rounded, 'como1'),
+              (Icons.edit_note_rounded, 'como2'),
+              (Icons.check_circle_rounded, 'como3'),
+            ])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(i, size: 22, color: Cores.destaque),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(tr(t), style: const TextStyle(fontSize: 15.5, height: 1.4))),
+                ]),
+              ),
+          ]),
+          _bloco('idioma', [
+            Escolha(
+                opcoes: {for (final l in AppLanguage.values) l: l.label},
+                valor: langCtrl.current.value,
+                aoMudar: langCtrl.set),
+          ]),
+          _bloco('servidor', [
+            Row(children: [
+              Icon(
+                  switch (_conectado) {
+                    null => Icons.more_horiz_rounded,
+                    true => Icons.check_circle_rounded,
+                    false => Icons.cloud_off_rounded
+                  },
+                  size: 22,
+                  color: switch (_conectado) {
+                    null => Cores.suave,
+                    true => const Color(0xFFA6DDB8),
+                    false => Cores.erro
+                  }),
+              const SizedBox(width: 12),
+              Expanded(
+                  child: Text(
+                      tr(switch (_conectado) { null => 'verificando', true => 'conectado', false => 'semConexao' }),
+                      style: const TextStyle(fontSize: 15.5, height: 1.4))),
+              if (_conectado == false) TextButton(onPressed: _verificar, child: Text(tr('tentarDeNovo'))),
+            ]),
+            if (!_avancado)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                    style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                    onPressed: () => setState(() => _avancado = true),
+                    child: Text(tr('avancado'), style: const TextStyle(color: Cores.suave))),
+              )
+            else ...[
+              const SizedBox(height: 16),
+              Text(tr('endereco'), style: const TextStyle(fontSize: 14.5, color: Cores.suave)),
+              const SizedBox(height: 7),
+              TextField(
+                  controller: _endereco,
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(fillColor: Cores.fundoEscuro)),
+              const SizedBox(height: 14),
+              Text(tr('codigoAcesso'), style: const TextStyle(fontSize: 14.5, color: Cores.suave)),
+              const SizedBox(height: 7),
+              TextField(
+                  controller: _codigo,
+                  obscureText: true,
+                  decoration: const InputDecoration(fillColor: Cores.fundoEscuro)),
+              const SizedBox(height: 8),
+              Row(children: [
+                TextButton(onPressed: _salvar, child: Text(tr('salvar'))),
+                const Spacer(),
+                TextButton(
+                    onPressed: _voltarAoPadrao,
+                    child: Text(tr('voltarPadrao'), style: const TextStyle(color: Cores.suave))),
+              ]),
+            ],
+          ]),
+          const SizedBox(height: 6),
+          Center(
+              child: Text(tr('versao', {'v': kVersao}), style: const TextStyle(fontSize: 14, color: Cores.suave))),
+        ]),
+      );
 }

@@ -1,219 +1,120 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/services.dart';
 
-/// Um tema visual do app (cores + degradês). Os 4 escolhidos pelo usuário estão em [kThemes].
-class VixyaTheme {
-  final String id;
-  final String name;
-  final String tag;
-  final Color bg;
-  final Color? bg2; // se != null, o fundo é um degradê bg -> bg2
-  final Color surface;
-  final Color onBg;
-  final Color muted;
-  final Color primary;
-  final Color primaryOn;
-  final Color accent;
-  final List<Color>? btnGradient; // botão GERAR em degradê
-  final bool glow; // brilho neon no botão (estilo gamer)
-
-  const VixyaTheme({
-    required this.id,
-    required this.name,
-    this.tag = '',
-    required this.bg,
-    this.bg2,
-    required this.surface,
-    required this.onBg,
-    required this.muted,
-    required this.primary,
-    required this.primaryOn,
-    required this.accent,
-    this.btnGradient,
-    this.glow = false,
-  });
-
-  bool get hasBgGradient => bg2 != null;
-
-  BoxDecoration get backgroundDecoration => hasBgGradient
-      ? BoxDecoration(
-          gradient: LinearGradient(
-              begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [bg, bg2!]))
-      : BoxDecoration(color: bg);
-
-  ThemeData toThemeData() {
-    final scheme = ColorScheme.fromSeed(seedColor: primary, brightness: Brightness.dark).copyWith(
-      primary: primary,
-      onPrimary: primaryOn,
-      secondary: accent,
-      onSecondary: primaryOn,
-      surface: surface,
-      onSurface: onBg,
-      error: const Color(0xFFEF4444),
-    );
-    OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c, width: w));
-    return ThemeData(
-      useMaterial3: true,
-      colorScheme: scheme,
-      scaffoldBackgroundColor: Colors.transparent, // o fundo é pintado no builder (permite degradê)
-      canvasColor: surface,
-      appBarTheme: AppBarTheme(
-        backgroundColor: Colors.transparent,
-        foregroundColor: onBg,
-        elevation: 0,
-        titleTextStyle: TextStyle(color: onBg, fontSize: 20, fontWeight: FontWeight.bold),
-        iconTheme: IconThemeData(color: onBg),
-      ),
-      cardTheme: CardThemeData(
-        color: surface,
-        elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      ),
-      textTheme: Typography.whiteMountainView.apply(bodyColor: onBg, displayColor: onBg),
-      iconTheme: IconThemeData(color: muted),
-      listTileTheme: ListTileThemeData(iconColor: primary, textColor: onBg),
-      inputDecorationTheme: InputDecorationTheme(
-        border: border(muted),
-        enabledBorder: border(muted.withValues(alpha: .6)),
-        focusedBorder: border(primary, 2),
-        labelStyle: TextStyle(color: muted),
-        hintStyle: TextStyle(color: muted),
-      ),
-      filledButtonTheme: FilledButtonThemeData(
-          style: FilledButton.styleFrom(backgroundColor: primary, foregroundColor: primaryOn)),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-          style: OutlinedButton.styleFrom(foregroundColor: onBg, side: BorderSide(color: muted))),
-      dropdownMenuTheme:
-          DropdownMenuThemeData(menuStyle: MenuStyle(backgroundColor: WidgetStatePropertyAll(surface))),
-      snackBarTheme:
-          SnackBarThemeData(backgroundColor: surface, contentTextStyle: TextStyle(color: onBg)),
-    );
-  }
+/// Cores do app: verde-mata, creme e um destaque só, o pêssego. É o layout "Meus apps no
+/// centro", escolhido pelo dono em 2026-12-23. Cor nova entra aqui.
+abstract final class Cores {
+  static const fundo = Color(0xFF163A31);
+  static const fundoEscuro = Color(0xFF12302A);
+  static const cartao = Color(0xFF1E483D);
+  static const linha = Color(0xFF356154);
+  static const creme = Color(0xFFF6EFE0); // texto no escuro e papel para escrever
+  static const suave = Color(0xFFB3C8BF);
+  static const destaque = Color(0xFFFFB48A);
+  static const preto = Color(0xFF1C1A15); // texto no claro e botão dentro de cartão
+  static const erro = Color(0xFFFFA594);
 }
 
-const kThemes = <VixyaTheme>[
-  VixyaTheme(
-      id: 'gamer2',
-      name: 'Gamer Vermelho×Azul',
-      tag: 'fundo preto + brilho',
-      bg: Color(0xFF08070C),
-      surface: Color(0xFF15131C),
-      onBg: Color(0xFFF2F4FF),
-      muted: Color(0xFF6E7391),
-      primary: Color(0xFF3B82F6),
-      primaryOn: Colors.white,
-      accent: Color(0xFFF43F5E),
-      btnGradient: [Color(0xFFF43F5E), Color(0xFF3B82F6)],
-      glow: true),
-  VixyaTheme(
-      id: 'cyber',
-      name: 'Cyberpunk',
-      tag: 'verde neon',
-      bg: Color(0xFF0B0F0C),
-      surface: Color(0xFF141B15),
-      onBg: Color(0xFFEAFFF0),
-      muted: Color(0xFF6FA083),
-      primary: Color(0xFF00E676),
-      primaryOn: Colors.white,
-      accent: Color(0xFF00E676),
-      glow: true),
-  VixyaTheme(
-      id: 'sunset',
-      name: 'Sunset',
-      tag: 'fundo em degradê',
-      bg: Color(0xFF3B2A6B),
-      bg2: Color(0xFFC0397A),
-      surface: Color(0xFF5B2E77),
-      onBg: Color(0xFFFFF5FB),
-      muted: Color(0xFFE3BFD6),
-      primary: Color(0xFFFB7185),
-      primaryOn: Color(0xFF2A0A16),
-      accent: Color(0xFFFDBA74),
-      btnGradient: [Color(0xFFFB923C), Color(0xFFFB7185)]),
-];
-
-/// Guarda o tema atual e persiste a escolha. A UI observa [current].
-class ThemeController {
-  static const _k = 'vixya_theme';
-  final ValueNotifier<VixyaTheme> current = ValueNotifier(kThemes.first);
-
-  Future<void> load() async {
-    final p = await SharedPreferences.getInstance();
-    final id = p.getString(_k);
-    current.value = kThemes.firstWhere((t) => t.id == id, orElse: () => kThemes.first);
-  }
-
-  Future<void> set(VixyaTheme t) async {
-    current.value = t;
-    final p = await SharedPreferences.getInstance();
-    await p.setString(_k, t.id);
-  }
+/// "#RRGGBB" do perfil -> cor da marca; vazio ou inválido -> amarelo, o padrão das marcações.
+Color corDaMarca(String hex) {
+  final h = hex.replaceAll('#', '');
+  final v = h.length == 6 ? int.tryParse('FF$h', radix: 16) : null;
+  return Color(v ?? 0xFFFACC15);
 }
 
-final themeCtrl = ThemeController();
+/// A cor da marca clareada: fundo de cartão onde o texto escuro sempre se lê.
+Color fundoDaMarca(String hex) {
+  final c = HSLColor.fromColor(corDaMarca(hex));
+  return c.withSaturation((c.saturation * .76).clamp(0.0, .8)).withLightness(.79).toColor();
+}
 
-/// Botão "GERAR VÍDEO" que respeita o tema: degradê + brilho quando o tema pede.
-class GerarButton extends StatelessWidget {
-  final VoidCallback? onPressed;
-  final bool sending;
-  final String label;
-  const GerarButton({super.key, required this.onPressed, required this.sending, required this.label});
+TextStyle titulo(double tamanho, {Color cor = Cores.creme}) => TextStyle(
+    fontFamily: 'Fraunces', fontWeight: FontWeight.w600, fontSize: tamanho, height: 1.08, color: cor);
 
-  @override
-  Widget build(BuildContext context) {
-    final t = themeCtrl.current.value;
-    final fg = t.primaryOn;
-    final content = Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-      sending
-          ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: fg))
-          : Icon(Icons.auto_awesome, color: fg, size: 20),
-      const SizedBox(width: 10),
-      Text(label, style: TextStyle(color: fg, fontWeight: FontWeight.bold, fontSize: 16, letterSpacing: .5)),
-    ]);
-    if (t.btnGradient == null) {
-      return FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(54),
-            backgroundColor: t.primary,
-            foregroundColor: fg,
-            elevation: t.glow ? 3 : 0,
-            shadowColor: t.glow ? t.primary.withValues(alpha: .35) : null),
-        child: content,
-      );
-    }
-    return Opacity(
-      opacity: onPressed == null ? .45 : 1,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-              colors: t.btnGradient!, begin: Alignment.centerLeft, end: Alignment.centerRight),
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: t.glow && onPressed != null
-              ? [
-                  BoxShadow(
-                      color: t.primary.withValues(alpha: .28),
-                      blurRadius: 14,
-                      spreadRadius: -2,
-                      offset: const Offset(0, 4)),
-                  BoxShadow(
-                      color: t.accent.withValues(alpha: .18),
-                      blurRadius: 10,
-                      spreadRadius: -2,
-                      offset: const Offset(0, 2)),
-                ]
-              : null,
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: onPressed,
-            child: Container(height: 54, alignment: Alignment.center, child: content),
-          ),
-        ),
-      ),
-    );
-  }
+ThemeData temaVixya() {
+  const esquema = ColorScheme.dark(
+    primary: Cores.destaque,
+    onPrimary: Cores.preto,
+    secondary: Cores.destaque,
+    onSecondary: Cores.preto,
+    surface: Cores.fundo,
+    onSurface: Cores.creme,
+    onSurfaceVariant: Cores.suave,
+    outline: Cores.linha,
+    error: Cores.erro,
+    onError: Cores.preto,
+  );
+  OutlineInputBorder borda([Color? c]) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(18),
+      borderSide: c == null ? BorderSide.none : BorderSide(color: c, width: 2));
+  return ThemeData(
+    useMaterial3: true,
+    colorScheme: esquema,
+    fontFamily: 'Figtree',
+    scaffoldBackgroundColor: Cores.fundo,
+    // sem isto o Material 3 clareia a barra ao rolar, e o fundo escuro "pisca"
+    appBarTheme: AppBarTheme(
+      backgroundColor: Cores.fundo,
+      foregroundColor: Cores.creme,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      surfaceTintColor: Colors.transparent,
+      systemOverlayStyle: SystemUiOverlayStyle.light,
+      titleTextStyle: titulo(23),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: Cores.cartao,
+      surfaceTintColor: Colors.transparent,
+      indicatorColor: Colors.transparent,
+      height: 68,
+      iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
+          size: 27, color: s.contains(WidgetState.selected) ? Cores.destaque : Cores.suave)),
+      labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: s.contains(WidgetState.selected) ? Cores.destaque : Cores.suave)),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: Cores.cartao,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+      hintStyle: const TextStyle(color: Cores.suave),
+      labelStyle: const TextStyle(color: Cores.suave),
+      border: borda(),
+      enabledBorder: borda(),
+      focusedBorder: borda(Cores.destaque),
+    ),
+    textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+            foregroundColor: Cores.destaque,
+            textStyle: const TextStyle(fontFamily: 'Figtree', fontSize: 15.5, fontWeight: FontWeight.w600))),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Cores.preto : Cores.suave),
+      trackColor:
+          WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Cores.destaque : Cores.fundoEscuro),
+      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: Cores.cartao,
+      surfaceTintColor: Colors.transparent,
+      dragHandleColor: Cores.linha,
+      showDragHandle: true,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: Cores.cartao,
+      surfaceTintColor: Colors.transparent,
+      titleTextStyle: titulo(22),
+      contentTextStyle: const TextStyle(fontFamily: 'Figtree', fontSize: 16, height: 1.4, color: Cores.creme),
+    ),
+    snackBarTheme: const SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: Cores.creme,
+      contentTextStyle:
+          TextStyle(fontFamily: 'Figtree', fontSize: 15.5, fontWeight: FontWeight.w600, color: Cores.preto),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
+    ),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: Cores.destaque, linearTrackColor: Cores.fundoEscuro, circularTrackColor: Colors.transparent),
+  );
 }

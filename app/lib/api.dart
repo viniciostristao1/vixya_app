@@ -1,203 +1,144 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
 import 'config.dart';
+import 'i18n.dart';
 
-/// Cliente HTTP do backend Vixya.
-///
-/// Conexão PADRÃO (igual à do navegador) — o Chrome do celular prova que a rede resolve
-/// `2-24-13-102.sslip.io` e faz TLS normalmente. Removido o connectionFactory/DoH/IP-na-mão
-/// que a versão anterior usava (causava reset de conexão — errno 104/32).
+/// Erro com texto pronto para mostrar a quem usa.
+class ApiError implements Exception {
+  final String message;
+  final int status; // 0 = não chegou ao servidor
+  const ApiError(this.message, [this.status = 0]);
+  @override
+  String toString() => message;
+}
+
+/// Envio que conta quanto já saiu do aparelho.
+class _Envio extends http.MultipartRequest {
+  final void Function(double) aoAndar;
+  _Envio(Uri url, this.aoAndar) : super('POST', url);
+
+  @override
+  http.ByteStream finalize() {
+    final total = contentLength;
+    var feito = 0;
+    return http.ByteStream(super.finalize().map((pedaco) {
+      feito += pedaco.length;
+      aoAndar(total == 0 ? 0 : feito / total);
+      return pedaco;
+    }));
+  }
+}
+
+/// Cliente do servidor do Vixya. Rede pura (`package:http`), igual à do navegador: resolver
+/// endereço "na mão" já derrubou o app em rede de celular.
 class Api {
   static Map<String, String> get _headers =>
       Config.token.isEmpty ? {} : {'X-Vixya-Token': Config.token};
 
   static Uri _u(String path) => Uri.parse('${Config.backendUrl}$path');
 
-  static String _friendly(Object e) {
-    final s = e.toString();
-    if (s.contains('Failed host lookup')) {
-      return 'Não consegui resolver o endereço do servidor. Tente outra rede (Wi-Fi/4G).';
-    }
-    if (s.contains('errno = 1')) {
-      return 'O Android bloqueou a rede deste app. Verifique VPN, economia de dados, ou libere o acesso a dados do app.';
-    }
-    return s;
-  }
-
-  static Future<Map<String, dynamic>> health() async {
+  /// Roda o pedido e troca falha de rede ou recusa do servidor por um [ApiError] legível.
+  static Future<http.Response> _pedir(Future<http.Response> Function() f, {int segundos = 20}) async {
+    final http.Response r;
     try {
-      final r = await http.get(_u('/health'), headers: _headers).timeout(const Duration(seconds: 20));
-      if (r.statusCode != 200) throw Exception('HTTP ${r.statusCode}: ${r.body}');
-      return jsonDecode(r.body) as Map<String, dynamic>;
-    } catch (e) {
-      throw Exception(_friendly(e));
+      r = await f().timeout(Duration(seconds: segundos));
+    } on Exception {
+      throw ApiError(tr('semConexao'));
     }
+    if (r.statusCode < 300) return r;
+    var texto = '${tr('naoDeuCerto')} (${r.statusCode})';
+    try {
+      final d = (jsonDecode(utf8.decode(r.bodyBytes)) as Map)['detail'];
+      if (d is String) texto = d;
+    } catch (_) {/* resposta sem detalhe */}
+    throw ApiError(texto, r.statusCode);
   }
 
-  /// Lista de modelos de IA. Tenta 2x (re-descobre o endereço entre as tentativas).
-  static Future<List<String>> models() async {
-    for (var i = 0; i < 2; i++) {
-      try {
-        final r = await http.get(_u('/models'), headers: _headers).timeout(const Duration(seconds: 20));
-        if (r.statusCode == 200) {
-          final d = jsonDecode(r.body) as Map<String, dynamic>;
-          return (d['models'] as List).map((e) => e.toString()).toList();
-        }
-      } catch (_) {/* re-descobre e tenta de novo */}
-      await Config.refreshFromRemote(force: true);
-    }
-    return [];
-  }
+  static dynamic _json(http.Response r) => jsonDecode(utf8.decode(r.bodyBytes));
 
+  static Future<http.Response> _get(String path) => _pedir(() => http.get(_u(path), headers: _headers));
+
+  static Future<http.Response> _post(String path, [Map<String, String> campos = const {}]) => _pedir(() async {
+        final req = http.MultipartRequest('POST', _u(path))
+          ..headers.addAll(_headers)
+          ..fields.addAll(campos);
+        return http.Response.fromStream(await req.send());
+      }, segundos: 30);
+
+  static Future<Map<String, dynamic>> health() async => _json(await _get('/health')) as Map<String, dynamic>;
+
+  /// Manda a mídia e devolve o id do vídeo. [aoAndar] recebe de 0 a 1.
   static Future<String> createJob({
     required List<File> files,
-    required String objective,
-    String style = 'dinamico',
-    String? model,
-    String language = 'pt',
-    String aspect = '9:16',
-    double speed = 1.0,
-    String voice = 'none',
-    String music = 'auto',
-    String level = 'pro',
-    String? projectId,
+    required Map<String, String> fields,
+    required void Function(double) aoAndar,
   }) async {
-    Future<http.Response> attempt() async {
-      final req = http.MultipartRequest('POST', _u('/jobs'))
+    // confere a conexão antes: se o endereço mudou, descobre o novo sem perder um envio grande
+    try {
+      await health();
+    } on ApiError {
+      await Config.refreshFromRemote(force: true);
+      await health();
+    }
+    final r = await _pedir(() async {
+      final req = _Envio(_u('/jobs'), aoAndar)
         ..headers.addAll(_headers)
-        ..fields['objective'] = objective
-        ..fields['style'] = style
-        ..fields['language'] = language
-        ..fields['aspect'] = aspect
-        ..fields['speed'] = speed.toString()
-        ..fields['voice'] = voice
-        ..fields['music'] = music
-        ..fields['level'] = level;
-      if (model != null && model.isNotEmpty) req.fields['model'] = model;
-      if (projectId != null && projectId.isNotEmpty) req.fields['project_id'] = projectId;
+        ..fields.addAll(fields);
       for (final f in files) {
         req.files.add(await http.MultipartFile.fromPath('files', f.path));
       }
-      return http.Response.fromStream(await req.send().timeout(const Duration(minutes: 5)));
-    }
-
-    http.Response resp;
-    try {
-      resp = await attempt();
-    } catch (e) {
-      try {
-        await Config.refreshFromRemote(force: true);
-        resp = await attempt(); // 1 retry
-      } catch (_) {
-        throw Exception(_friendly(e));
-      }
-    }
-    if (resp.statusCode >= 300) {
-      throw Exception('Falha ao enviar (${resp.statusCode}): ${resp.body}');
-    }
-    return (jsonDecode(resp.body) as Map<String, dynamic>)['job'] as String;
+      return http.Response.fromStream(await req.send());
+    }, segundos: 1200);
+    return (_json(r) as Map<String, dynamic>)['job'] as String;
   }
 
-  static Future<Map<String, dynamic>> status(String id) async {
-    final r = await http.get(_u('/jobs/$id'), headers: _headers).timeout(const Duration(seconds: 20));
-    return jsonDecode(r.body) as Map<String, dynamic>;
+  static Future<Map<String, dynamic>> status(String id) async => _json(await _get('/jobs/$id')) as Map<String, dynamic>;
+
+  static Future<List<Map<String, dynamic>>> listJobs() async =>
+      (_json(await _get('/jobs?limit=50')) as List).cast<Map<String, dynamic>>();
+
+  /// Refaz a prévia. Com [plan], troca o roteiro (textos ajustados no app).
+  static Future<void> requestVersion(String id, {Map<String, dynamic>? plan}) =>
+      _post('/jobs/$id/version', plan == null ? const {} : {'plan': jsonEncode(plan)});
+
+  /// Roteiro atual do vídeo, ou null se ainda não há.
+  static Future<Map<String, dynamic>?> getPlan(String id) async =>
+      (_json(await _get('/jobs/$id/plan')) as Map<String, dynamic>)['plan'] as Map<String, dynamic>?;
+
+  static Future<void> approve(String id) => _post('/jobs/$id/approve');
+
+  /// Apaga o vídeo e os arquivos dele do servidor.
+  static Future<void> delete(String id) => _post('/jobs/$id/cancel');
+
+  /// Cria ou atualiza o perfil de um app. Devolve o id dele.
+  static Future<String> upsertProject(Map<String, String> campos) async =>
+      (_json(await _post('/projects', campos)) as Map<String, dynamic>)['project_id'] as String;
+
+  static Future<List<Map<String, dynamic>>> projects() async {
+    final lista = (_json(await _get('/projects')) as List).cast<Map<String, dynamic>>();
+    return [for (final p in lista) _json(await _get('/projects/${p['id']}')) as Map<String, dynamic>];
   }
 
-  static Future<List<Map<String, dynamic>>> listJobs({int limit = 20}) async {
-    final r = await http.get(_u('/jobs?limit=$limit'), headers: _headers).timeout(const Duration(seconds: 20));
-    if (r.statusCode != 200) return [];
-    return (jsonDecode(r.body) as List).cast<Map<String, dynamic>>();
-  }
-
-  /// Nova versão do preview. Se `planJson` vier, troca o VideoPlan (ajuste manual de textos).
-  static Future<void> requestVersion(String id, {String? planJson}) async {
-    http.Response r;
-    if (planJson != null && planJson.isNotEmpty) {
-      final req = http.MultipartRequest('POST', _u('/jobs/$id/version'))
-        ..headers.addAll(_headers)
-        ..fields['plan'] = planJson;
-      r = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 30)));
-    } else {
-      r = await http.post(_u('/jobs/$id/version'), headers: _headers);
-    }
-    if (r.statusCode >= 300) throw Exception('Falha (${r.statusCode})');
-  }
-
-  /// VideoPlan atual do job (Map) para o usuário ajustar. Null se ainda não houver plano.
-  static Future<Map<String, dynamic>?> getPlan(String id) async {
-    final r = await http.get(_u('/jobs/$id/plan'), headers: _headers).timeout(const Duration(seconds: 20));
-    if (r.statusCode != 200) throw Exception('Falha (${r.statusCode})');
-    return (jsonDecode(r.body) as Map<String, dynamic>)['plan'] as Map<String, dynamic>?;
-  }
-
-  static Future<void> approve(String id) async {
-    final r = await http.post(_u('/jobs/$id/approve'), headers: _headers);
-    if (r.statusCode >= 300) throw Exception('Falha (${r.statusCode})');
-  }
-
-  /// Cadastra/atualiza o perfil de um app no backend. Retorna o project_id.
-  static Future<String> upsertProject({
-    required String name,
-    String projectId = '',
-    String descricao = '',
-    String funcionalidades = '',
-    String publico = '',
-    String cta = '',
-    String cores = '',
-  }) async {
-    final req = http.MultipartRequest('POST', _u('/projects'))
-      ..headers.addAll(_headers)
-      ..fields['name'] = name;
-    if (projectId.isNotEmpty) req.fields['project_id'] = projectId;
-    void put(String k, String v) {
-      if (v.trim().isNotEmpty) req.fields[k] = v.trim();
-    }
-    put('descricao', descricao);
-    put('funcionalidades', funcionalidades);
-    put('publico', publico);
-    put('cta', cta);
-    put('cores', cores);
-    final resp = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 30)));
-    if (resp.statusCode >= 300) throw Exception('Falha ao salvar perfil (${resp.statusCode})');
-    return (jsonDecode(resp.body) as Map<String, dynamic>)['project_id'] as String;
-  }
-
-  /// Pede à IA sugestões de prompts a partir do perfil (por project_id OU campos avulsos).
-  static Future<List<String>> suggestPrompts({
-    String projectId = '',
-    String name = '',
-    String descricao = '',
-    String funcionalidades = '',
-    String publico = '',
-    String cta = '',
-    String language = 'pt',
-  }) async {
-    final req = http.MultipartRequest('POST', _u('/suggest_prompts'))
-      ..headers.addAll(_headers)
-      ..fields['language'] = language;
-    if (projectId.isNotEmpty) req.fields['project_id'] = projectId;
-    void put(String k, String v) {
-      if (v.trim().isNotEmpty) req.fields[k] = v.trim();
-    }
-    put('name', name);
-    put('descricao', descricao);
-    put('funcionalidades', funcionalidades);
-    put('publico', publico);
-    put('cta', cta);
-    final resp = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 90)));
-    if (resp.statusCode >= 300) throw Exception('Falha (${resp.statusCode})');
-    final d = jsonDecode(resp.body) as Map<String, dynamic>;
-    return ((d['prompts'] as List?) ?? []).map((e) => e.toString()).toList();
-  }
-
-  /// Baixa o preview ou o vídeo final para `dest`.
+  /// Baixa direto para o arquivo, sem segurar o vídeo na memória. Só aparece em [dest] inteiro.
   static Future<File> download(String path, File dest) async {
-    final r = await http.get(_u(path), headers: _headers).timeout(const Duration(minutes: 3));
-    if (r.statusCode != 200) throw Exception('Download falhou (${r.statusCode})');
-    await dest.writeAsBytes(r.bodyBytes);
-    return dest;
+    final parcial = File('${dest.path}.parcial');
+    await dest.parent.create(recursive: true);
+    final cliente = http.Client();
+    try {
+      final r = await cliente.send(http.Request('GET', _u(path))..headers.addAll(_headers)).timeout(const Duration(seconds: 30));
+      if (r.statusCode != 200) throw ApiError(r.statusCode == 410 ? tr('venceu') : tr('naoDeuCerto'), r.statusCode);
+      await r.stream.timeout(const Duration(seconds: 60)).pipe(parcial.openWrite());
+      return await parcial.rename(dest.path);
+    } on ApiError {
+      rethrow;
+    } on Exception {
+      throw ApiError(tr('semConexao'));
+    } finally {
+      cliente.close();
+    }
   }
 }

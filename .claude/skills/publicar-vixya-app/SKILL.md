@@ -9,12 +9,14 @@ Fonte da verdade: [`AGENTS.md`](../../../AGENTS.md) §3 a §5 e, para o conjunto
 
 ## Portão
 - Pode publicar sem perguntar: o Vixya tem autonomia liberada. **O push em `app/**` já publica**, então só faça push quando estiver pronto.
+- **Mudança grande de visual: mostrar as telas reais em imagem e esperar o OK do dono** (`AGENTS.md` §3). Layout é gosto dele.
 - Se o app novo usa algo novo do servidor, o servidor vai antes (skill `deploy-vixya-backend`).
 - Repositório público: olhar o diff atrás de segredo antes do commit.
 
 ## Passos
-1. `free -h` e nada pesado rodando ([`PROTOCOLO_VPS.md`](../../../PROTOCOLO_VPS.md)). Depois, em `app/`: `flutter pub get` e `flutter analyze lib/`, sem erro novo.
-2. Versão nova nos dois lugares: `app/pubspec.yaml` (o `+N` sempre maior) e o rótulo `vX.Y.Z` em `app/lib/screens/execution_screen.dart`.
+1. `free -h` e nada pesado rodando ([`PROTOCOLO_VPS.md`](../../../PROTOCOLO_VPS.md)). Depois, em `app/`, um por vez: `flutter pub get`, `flutter analyze lib test` e
+   `flutter test --concurrency=1`. Mexeu em `api.dart` ou `store.dart`: `/root/vixya/tools/contrato_app.py`.
+2. Versão nova nos dois lugares: `app/pubspec.yaml` (o `+N` sempre maior) e o `kVersao` em `app/lib/versao.dart`.
 3. Entrada no topo do `ATUALIZACOES.md`, na língua de quem usa, e a versão no §7 do `/root/vixya/AGENTS.md`.
 4. `python3 /root/vixya/scripts/guarda_docs.py` tem de dar "ok".
 5. Commit por caminho e `git push origin main`.

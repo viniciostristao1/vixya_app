@@ -5,7 +5,34 @@ import 'package:flutter/services.dart';
 
 import '../api.dart';
 import '../i18n.dart';
+import '../theme.dart';
+import '../widgets/pecas.dart';
 
+/// Um texto do roteiro (na tela ou falado) com o tempo dele. Tempo vazio = automático.
+class _Trecho {
+  final Map<String, dynamic>? efeito; // de onde veio no plano; null = fala
+  final int cena;
+  final TextEditingController texto, comeca, termina;
+  bool tempoAberto = false;
+
+  _Trecho(String t, dynamic ini, dynamic fim, {this.efeito, this.cena = 0})
+      : texto = TextEditingController(text: t),
+        comeca = TextEditingController(text: _num(ini)),
+        termina = TextEditingController(text: _num(fim));
+
+  static String _num(dynamic v) => v is num ? v.toStringAsFixed(2) : '';
+  static double? _ler(TextEditingController c) => double.tryParse(c.text.trim().replaceAll(',', '.'));
+  double? get inicio => _ler(comeca);
+  double? get fim => _ler(termina);
+
+  void dispose() {
+    texto.dispose();
+    comeca.dispose();
+    termina.dispose();
+  }
+}
+
+/// Mudar os textos da tela e as falas, sem refazer o roteiro. Devolve true se mandou refazer.
 class AdjustScreen extends StatefulWidget {
   final String jobId;
   final Map<String, dynamic> plan;
@@ -14,285 +41,175 @@ class AdjustScreen extends StatefulWidget {
   State<AdjustScreen> createState() => _AdjustScreenState();
 }
 
-class _TextEntry {
-  final int scene;
-  final int eff;
-  final TextEditingController text;
-  final TextEditingController start;
-  final TextEditingController end;
-  _TextEntry(this.scene, this.eff, String t, String s, String e)
-      : text = TextEditingController(text: t),
-        start = TextEditingController(text: s),
-        end = TextEditingController(text: e);
-}
-
-class _VoiceEntry {
-  final TextEditingController text;
-  final TextEditingController start;
-  final TextEditingController end;
-  _VoiceEntry(String t, String s, String e)
-      : text = TextEditingController(text: t),
-        start = TextEditingController(text: s),
-        end = TextEditingController(text: e);
-}
-
-class _AdjustScreenState extends State<AdjustScreen> with SingleTickerProviderStateMixin {
-  late Map<String, dynamic> _plan;
-  final List<_TextEntry> _texts = [];
-  final List<_VoiceEntry> _voices = [];
-  bool _busy = false;
-  late TabController _tab;
-  double _totalDur = 0;
+class _AdjustScreenState extends State<AdjustScreen> {
+  late final Map<String, dynamic> _plano = jsonDecode(jsonEncode(widget.plan)) as Map<String, dynamic>;
+  late final double _duracao = (_plano['duration'] as num?)?.toDouble() ?? 23;
+  final List<_Trecho> _naTela = [];
+  final List<_Trecho> _falas = [];
+  bool _enviando = false;
 
   @override
   void initState() {
     super.initState();
-    _tab = TabController(length: 2, vsync: this);
-    _plan = jsonDecode(jsonEncode(widget.plan)) as Map<String, dynamic>;
-    _totalDur = (_plan['duration'] as num?)?.toDouble() ?? 23.0;
-    final scenes = (_plan['scenes'] as List?) ?? [];
-    for (var s = 0; s < scenes.length; s++) {
-      final effs = (scenes[s]['effects'] as List?) ?? [];
-      for (var e = 0; e < effs.length; e++) {
-        final op = (effs[e]['op'] ?? '').toString();
-        if (op == 'text' || op == 'caption') {
-          final start = effs[e]['start'];
-          final end = effs[e]['end'];
-          _texts.add(_TextEntry(s, e, (effs[e]['text'] ?? '').toString(),
-              start == null ? '' : (start as num).toStringAsFixed(2),
-              end == null ? '' : (end as num).toStringAsFixed(2)));
+    for (final (i, c) in ((_plano['scenes'] as List?) ?? []).indexed) {
+      for (final e in ((c as Map)['effects'] as List?) ?? []) {
+        if (e is Map<String, dynamic> && (e['op'] == 'text' || e['op'] == 'caption')) {
+          _naTela.add(_Trecho('${e['text'] ?? ''}', e['start'], e['end'], efeito: e, cena: i));
         }
       }
     }
-    final segs = (_plan['voice_segments'] as List?) ?? [];
-    for (final seg in segs) {
-      if (seg is Map) {
-        _voices.add(_VoiceEntry(
-            (seg['text'] ?? '').toString(),
-            ((seg['start'] as num?) ?? 0).toStringAsFixed(2),
-            seg['end'] == null ? '' : (seg['end'] as num).toStringAsFixed(2)));
-      }
+    for (final s in (_plano['voice_segments'] as List?) ?? []) {
+      if (s is Map) _falas.add(_Trecho('${s['text'] ?? ''}', s['start'] ?? 0, s['end']));
     }
-    if (_voices.isEmpty && (_plan['narration'] ?? '').toString().trim().isNotEmpty) {
-      _voices.add(_VoiceEntry((_plan['narration'] ?? '').toString(), '0.00', ''));
-    }
+    final narracao = '${_plano['narration'] ?? ''}'.trim();
+    if (_falas.isEmpty && narracao.isNotEmpty) _falas.add(_Trecho(narracao, 0, null));
   }
 
   @override
   void dispose() {
-    for (final e in _texts) { e.text.dispose(); e.start.dispose(); e.end.dispose(); }
-    for (final e in _voices) { e.text.dispose(); e.start.dispose(); e.end.dispose(); }
-    _tab.dispose();
+    for (final t in [..._naTela, ..._falas]) {
+      t.dispose();
+    }
     super.dispose();
   }
 
-  /// Espaça as falas ao longo do vídeo proporcional ao tamanho de cada texto (deixa 10% de
-  /// respiro no fim). Se quiser pausas específicas, ajuste os campos Início/Fim depois.
-  void _distributeVoices() {
-    final totalChars = _voices.fold<int>(0, (a, v) => a + v.text.text.trim().length);
-    if (totalChars <= 0) return;
+  /// Divide o vídeo entre as falas pelo tamanho de cada texto, com 10% de respiro no fim.
+  void _espalhar() {
+    final total = _falas.fold(0, (a, f) => a + f.texto.text.trim().length);
+    if (total == 0) return;
+    var t = 0.0;
     setState(() {
-      double acc = 0;
-      for (final v in _voices) {
-        final chars = v.text.text.trim().length;
-        v.start.text = acc.toStringAsFixed(2);
-        v.end.text = '';
-        acc += (chars / totalChars) * (_totalDur * 0.9);
+      for (final f in _falas) {
+        f.comeca.text = t.toStringAsFixed(2);
+        f.termina.clear();
+        t += f.texto.text.trim().length / total * _duracao * .9;
       }
     });
   }
 
-  double? _parse(String s) {
-    s = s.trim().replaceAll(',', '.');
-    if (s.isEmpty) return null;
-    return double.tryParse(s);
-  }
-
-  Future<void> _apply() async {
-    setState(() => _busy = true);
+  Future<void> _refazer() async {
+    setState(() => _enviando = true);
+    void tempo(Map<String, dynamic> m, String k, double? v) =>
+        v == null ? m.remove(k) : m[k] = v.clamp(0, _duracao).toDouble();
+    for (final t in _naTela) {
+      t.efeito!['text'] = t.texto.text.trim();
+      tempo(t.efeito!, 'start', t.inicio);
+      tempo(t.efeito!, 'end', t.fim);
+    }
+    final falas = <Map<String, dynamic>>[];
+    for (final f in _falas) {
+      if (f.texto.text.trim().isEmpty) continue;
+      final m = <String, dynamic>{'text': f.texto.text.trim()};
+      tempo(m, 'start', f.inicio ?? 0);
+      if ((f.fim ?? 0) > (m['start'] as double)) tempo(m, 'end', f.fim);
+      falas.add(m);
+    }
+    falas.sort((a, b) => (a['start'] as double).compareTo(b['start'] as double));
+    _plano['voice_segments'] = falas;
+    if (falas.isNotEmpty) _plano['narration'] = null;
     try {
-      final scenes = _plan['scenes'] as List;
-      for (final e in _texts) {
-        final eff = (scenes[e.scene]['effects'] as List)[e.eff] as Map<String, dynamic>;
-        eff['text'] = e.text.text.trim();
-        final st = _parse(e.start.text);
-        final en = _parse(e.end.text);
-        if (st == null) { eff.remove('start'); } else { eff['start'] = st.clamp(0, _totalDur); }
-        if (en == null) { eff.remove('end'); } else { eff['end'] = en.clamp(0, _totalDur); }
-      }
-      final vlist = <Map<String, dynamic>>[];
-      for (final v in _voices) {
-        final t = v.text.text.trim();
-        if (t.isEmpty) continue;
-        final st = (_parse(v.start.text) ?? 0).clamp(0, _totalDur).toDouble();
-        final en = _parse(v.end.text);
-        final m = <String, dynamic>{'text': t, 'start': st};
-        if (en != null && en > st) m['end'] = en.clamp(0, _totalDur).toDouble();
-        vlist.add(m);
-      }
-      vlist.sort((a, b) => (a['start'] as double).compareTo(b['start'] as double));
-      _plan['voice_segments'] = vlist;
-      if (vlist.isNotEmpty) _plan['narration'] = null;
-      await Api.requestVersion(widget.jobId, planJson: jsonEncode(_plan));
+      await Api.requestVersion(widget.jobId, plan: _plano);
       if (mounted) Navigator.pop(context, true);
-    } catch (e) {
-      if (mounted) {
-        setState(() => _busy = false);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erro: $e')));
-      }
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      setState(() => _enviando = false);
+      avisar(context, e.message);
     }
   }
+
+  Widget _tempo(String rotulo, TextEditingController c) => Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(tr(rotulo), style: const TextStyle(fontSize: 13.5, color: Cores.suave)),
+          const SizedBox(height: 5),
+          TextField(
+            controller: c,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+            decoration: InputDecoration(fillColor: Cores.fundoEscuro, isDense: true, hintText: tr('tempoAuto')),
+          ),
+        ]),
+      );
+
+  Widget _cartao(_Trecho t, String nome, {VoidCallback? aoTirar}) => Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.fromLTRB(16, 8, 10, 14),
+        decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(22)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: Text(nome, style: const TextStyle(fontSize: 14.5, color: Cores.suave))),
+            TextButton.icon(
+              onPressed: () => setState(() => t.tempoAberto = !t.tempoAberto),
+              icon: Icon(t.tempoAberto ? Icons.expand_less_rounded : Icons.schedule_rounded, size: 19),
+              label: Text(tr('tempo')),
+            ),
+            if (aoTirar != null)
+              IconButton(
+                  tooltip: tr('apagar'),
+                  onPressed: aoTirar,
+                  icon: const Icon(Icons.delete_rounded, size: 21, color: Cores.suave)),
+          ]),
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: TextField(
+              controller: t.texto,
+              minLines: 1,
+              maxLines: 4,
+              textCapitalization: TextCapitalization.sentences,
+              style: const TextStyle(fontSize: 17, height: 1.35),
+              decoration: const InputDecoration(fillColor: Cores.fundoEscuro),
+            ),
+          ),
+          if (t.tempoAberto)
+            Padding(
+              padding: const EdgeInsets.only(top: 12, right: 6),
+              child: Row(spacing: 10, children: [_tempo('comeca', t.comeca), _tempo('termina', t.termina)]),
+            ),
+        ]),
+      );
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(tr('adjustTitle')),
-        bottom: TabBar(controller: _tab, tabs: [Tab(text: 'Textos'), Tab(text: 'Voz IA')]),
-      ),
-      body: Column(children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: Row(children: [
-            const Icon(Icons.timer_outlined, size: 16),
-            const SizedBox(width: 6),
-            Text('Duração do vídeo: ${_totalDur.toStringAsFixed(1)}s',
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+    const margem = EdgeInsets.fromLTRB(20, 16, 20, 20);
+    Widget vazio(String t) => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Text(tr(t), style: const TextStyle(fontSize: 16, color: Cores.suave)));
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(tr('ajustarTextos')),
+          bottom: TabBar(
+            dividerColor: Cores.linha,
+            labelStyle: const TextStyle(fontFamily: 'Figtree', fontSize: 16, fontWeight: FontWeight.w700),
+            unselectedLabelColor: Cores.suave,
+            tabs: [Tab(text: tr('abaNaTela')), Tab(text: tr('abaFalado'))],
+          ),
+        ),
+        body: TabBarView(children: [
+          ListView(padding: margem, children: [
+            if (_naTela.isEmpty) vazio('semTextos'),
+            for (final t in _naTela) _cartao(t, tr('cenaN', {'n': '${t.cena + 1}'})),
           ]),
-        ),
-        Expanded(child: TabBarView(
-          controller: _tab,
-          children: [_buildTexts(), _buildVoice()],
-        )),
-      ]),
-      bottomNavigationBar: Padding(
-        padding: const EdgeInsets.all(16),
-        child: FilledButton.icon(
-          onPressed: _busy ? null : _apply,
-          icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.check),
-          label: Text(tr('applyRedo')),
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTexts() {
-    if (_texts.isEmpty) {
-      return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(tr('noCaptions'), textAlign: TextAlign.center)));
-    }
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: _texts.length,
-      itemBuilder: (context, i) {
-        final e = _texts[i];
-        return Card(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(tr('sceneN', {'n': '${e.scene + 1}'}), style: const TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              TextField(
-                controller: e.text,
-                textCapitalization: TextCapitalization.sentences,
-                minLines: 1,
-                maxLines: 3,
-                decoration: InputDecoration(labelText: 'Texto', border: const OutlineInputBorder(), isDense: true),
-              ),
-              const SizedBox(height: 8),
-              Row(children: [
-                Expanded(child: TextField(
-                  controller: e.start,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-                  decoration: InputDecoration(labelText: 'Início (s)', hintText: '0.00', border: const OutlineInputBorder(), isDense: true),
-                )),
-                const SizedBox(width: 8),
-                Expanded(child: TextField(
-                  controller: e.end,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-                  decoration: InputDecoration(labelText: 'Fim (s)', hintText: _totalDur.toStringAsFixed(1), border: const OutlineInputBorder(), isDense: true),
-                )),
-              ]),
-              const SizedBox(height: 4),
-              Text('Duração total: ${_totalDur.toStringAsFixed(1)}s • deixe vazio para tempo automático', style: const TextStyle(fontSize: 10, color: Colors.grey)),
+          ListView(padding: margem, children: [
+            if (_falas.isEmpty) vazio('semFalas'),
+            for (final (i, f) in _falas.indexed)
+              _cartao(f, tr('falaN', {'n': '${i + 1}'}), aoTirar: () => setState(() => _falas.removeAt(i).dispose())),
+            Row(children: [
+              TextButton.icon(
+                  onPressed: () =>
+                      setState(() => _falas.add(_Trecho('', _falas.isEmpty ? 0 : _falas.last.inicio, null))),
+                  icon: const Icon(Icons.add_rounded),
+                  label: Text(tr('adicionarFala'))),
+              const Spacer(),
+              if (_falas.length > 1) TextButton(onPressed: _espalhar, child: Text(tr('espalharFalas'))),
             ]),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildVoice() {
-    return Column(children: [
-      Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), child: Text('Escreva o que a IA vai falar e os segundos (com centésimos) de início e fim de cada fala. Ex: 0.00 → 2.40. O Fim é opcional: se a fala for maior, é cortada; se o fim for depois, sobra uma pausa. Use "Distribuir" para espaçar tudo no vídeo.', style: const TextStyle(fontSize: 11, color: Colors.grey))),
-      Expanded(
-        child: _voices.isEmpty
-            ? Center(child: Text('Nenhuma fala. Toque + para adicionar.', style: const TextStyle(color: Colors.grey)))
-            : ListView.builder(
-                padding: const EdgeInsets.all(16),
-                itemCount: _voices.length,
-                itemBuilder: (context, i) {
-                  final v = _voices[i];
-                  return Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(children: [
-                        Row(children: [
-                          Expanded(child: Text('Fala ${i + 1}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                          IconButton(icon: const Icon(Icons.delete, size: 20), onPressed: () => setState(() => _voices.removeAt(i))),
-                        ]),
-                        TextField(
-                          controller: v.text,
-                          textCapitalization: TextCapitalization.sentences,
-                          minLines: 1,
-                          maxLines: 3,
-                          decoration: InputDecoration(labelText: 'Texto da fala', border: const OutlineInputBorder(), isDense: true),
-                        ),
-                        const SizedBox(height: 8),
-                        Row(children: [
-                          Expanded(child: TextField(
-                            controller: v.start,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-                            decoration: InputDecoration(labelText: 'Início (s)', hintText: '2.50', border: const OutlineInputBorder(), isDense: true),
-                          )),
-                          const SizedBox(width: 8),
-                          Expanded(child: TextField(
-                            controller: v.end,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-                            decoration: InputDecoration(labelText: 'Fim (s, opcional)', hintText: _totalDur.toStringAsFixed(1), border: const OutlineInputBorder(), isDense: true),
-                          )),
-                        ]),
-                      ]),
-                    ),
-                  );
-                },
-              ),
-      ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: Row(children: [
-          Expanded(
-            child: OutlinedButton.icon(
-              onPressed: _voices.isEmpty ? null : _distributeVoices,
-              icon: const Icon(Icons.schedule, size: 18),
-              label: const Text('Distribuir'),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: FilledButton.tonalIcon(
-              onPressed: () => setState(() => _voices.add(_VoiceEntry(
-                  '', _voices.isEmpty ? '0.00' : _voices.last.start.text, ''))),
-              icon: const Icon(Icons.add, size: 18),
-              label: const Text('Adicionar fala'),
-            ),
-          ),
+          ]),
         ]),
+        bottomNavigationBar: SafeArea(
+          minimum: const EdgeInsets.fromLTRB(20, 8, 20, 14),
+          child: BotaoGrande(tr('refazer'), progresso: _enviando ? 1 : null, aoTocar: _refazer),
+        ),
       ),
-    ]);
+    );
   }
 }
