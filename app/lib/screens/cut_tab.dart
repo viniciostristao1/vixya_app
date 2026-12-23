@@ -68,39 +68,11 @@ class CutTab extends StatelessWidget {
                 ? const SizedBox()
                 : Padding(
                     padding: const EdgeInsets.only(top: 22),
-                    child: Material(
-                      color: Cores.creme,
-                      borderRadius: BorderRadius.circular(22),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: () => _continuar(context, p),
-                        child: SizedBox(
-                          height: 92,
-                          child: Row(children: [
-                            SizedBox(width: 84, child: QuadroDe(p.trechos.first.fonte, p.trechos.first.ini)),
-                            const SizedBox(width: 15),
-                            Expanded(
-                              child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(tr('continuarCorte'),
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: titulo(18.5, cor: Cores.preto)),
-                                    const SizedBox(height: 4),
-                                    Text('${relogio(p.duracaoFinal)}  ·  ${p.trechos.first.fonte.nome}',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(fontSize: 14, color: Cores.preto.withValues(alpha: .72))),
-                                  ]),
-                            ),
-                            const Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 14),
-                                child: Icon(Icons.arrow_forward_rounded, color: Cores.preto)),
-                          ]),
-                        ),
-                      ),
+                    child: CartaoClaro(
+                      figura: QuadroDe(p.trechos.first.fonte, p.trechos.first.ini),
+                      nome: tr('continuarCorte'),
+                      texto: '${relogio(p.duracaoFinal)}  ·  ${p.trechos.first.fonte.nome}',
+                      aoTocar: () => _continuar(context, p),
                     ),
                   ),
           ),

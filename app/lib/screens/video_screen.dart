@@ -12,8 +12,8 @@ import '../i18n.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../widgets/pecas.dart';
-import 'adjust_screen.dart';
 import 'apps_screen.dart';
+import 'edit_video_screen.dart';
 import 'new_video_screen.dart';
 
 /// Um vídeo, do pedido ao arquivo pronto. A tela muda com o estado que o servidor informa.
@@ -108,7 +108,7 @@ class _VideoScreenState extends State<VideoScreen> {
     if (mounted) avisar(context, tr('copiado'));
   }
 
-  Future<void> _mudarTextos() async {
+  Future<void> _editarCenas() async {
     final plano = await Api.getPlan(widget.id).onError<ApiError>((e, _) {
       if (mounted) avisar(context, e.message);
       return null;
@@ -116,7 +116,7 @@ class _VideoScreenState extends State<VideoScreen> {
     if (plano == null || !mounted) return;
     await _player?.pause();
     if (!mounted) return;
-    if (await abrir<bool>(context, AdjustScreen(jobId: widget.id, plan: plano)) ?? false) await _perguntar();
+    if (await abrir<bool>(context, EditVideoScreen(jobId: widget.id, plano: plano)) ?? false) await _perguntar();
   }
 
   Future<void> _pedirMudanca() async {
@@ -349,7 +349,7 @@ class _VideoScreenState extends State<VideoScreen> {
             aoTocar: () => _agir(() => Api.approve(j.id))),
         const SizedBox(height: 10),
         Row(spacing: 10, children: [
-          Expanded(child: BotaoSecundario(tr('mudarTextos'), Icons.edit_rounded, _mudarTextos)),
+          Expanded(child: BotaoSecundario(tr('editarCenas'), Icons.content_cut_rounded, _editarCenas)),
           Expanded(child: BotaoSecundario(tr('pedirMudanca'), Icons.chat_bubble_rounded, _pedirMudanca)),
         ]),
       ],

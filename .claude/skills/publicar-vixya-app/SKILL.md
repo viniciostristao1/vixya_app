@@ -16,6 +16,7 @@ Fonte da verdade: [`AGENTS.md`](../../../AGENTS.md) §3 a §5 e, para o conjunto
 ## Passos
 1. `free -h` e nada pesado rodando ([`PROTOCOLO_VPS.md`](../../../PROTOCOLO_VPS.md)). Depois, em `app/`, um por vez: `flutter pub get`, `flutter analyze lib test` e
    `flutter test --concurrency=1`. Mexeu em `api.dart` ou `store.dart`: `/root/vixya/tools/contrato_app.py`.
+   Mexeu em `corte/`, `celular.dart` ou `nativo/`: push num ramo `teste/<assunto>`, esperar o "Testar no Android" verde e olhar o artefato `android` antes de seguir (`AGENTS.md` §3).
 2. Versão nova nos dois lugares: `app/pubspec.yaml` (o `+N` sempre maior) e o `kVersao` em `app/lib/versao.dart`.
 3. Entrada no topo do `ATUALIZACOES.md`, na língua de quem usa, e a versão no §7 do `/root/vixya/AGENTS.md`.
 4. `python3 /root/vixya/scripts/guarda_docs.py` tem de dar "ok".
@@ -30,5 +31,5 @@ O que mudou, em duas ou três linhas simples, a versão e o link fixo:
 `https://github.com/viniciostristao1/vixya_app/releases/download/latest/app-release.apk`. Lembrar: instalar por cima, sem desinstalar.
 
 ## O que já deu errado
-- Tirar da CI a etapa que põe a permissão de internet, ou a que força o `compileSdk` 36: o APK sai sem rede ou não compila.
+- Tirar do `nativo/` a permissão de internet, ou o `compileSdk` 36 forçado: o APK sai sem rede ou não compila.
 - Mexer na chave de assinatura dos secrets: a versão nova não instala por cima da atual.

@@ -7,6 +7,7 @@ import '../widgets/pecas.dart';
 import 'app_page.dart';
 import 'edit_app_screen.dart';
 import 'new_video_screen.dart';
+import 'video_screen.dart';
 
 Future<T?> abrir<T>(BuildContext context, Widget tela) =>
     Navigator.push<T>(context, MaterialPageRoute(builder: (_) => tela));
@@ -14,6 +15,10 @@ Future<T?> abrir<T>(BuildContext context, Widget tela) =>
 /// Início: um cartão por app do dono, com a capa do último vídeo e o "Novo vídeo" à mão.
 class AppsScreen extends StatelessWidget {
   const AppsScreen({super.key});
+
+  /// O vídeo que está parado esperando a pessoa: a prévia primeiro, depois o que falta o roteiro.
+  static Job? get _proximo =>
+      Store.abertos.where((j) => j.temPrevia).firstOrNull ?? Store.abertos.where((j) => j.esperaRoteiro).firstOrNull;
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -36,9 +41,22 @@ class AppsScreen extends StatelessWidget {
                   BotaoGrande(tr('cadastrarApp'),
                       icone: Icons.add_rounded, aoTocar: () => abrir(context, const EditAppScreen())),
                 ],
+                if (_proximo case final j?)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: CartaoClaro(
+                      figura: FittedBox(
+                          fit: BoxFit.cover,
+                          alignment: Alignment.topCenter,
+                          child: Cover(job: j, cor: Store.profile(j.projectId)?.cores ?? '', width: 84)),
+                      nome: tr(j.temPrevia ? 'vejaPrevia' : 'faltaRoteiro'),
+                      texto: j.objective.isNotEmpty ? j.objective : Store.profile(j.projectId)?.name ?? tr('videoAvulso'),
+                      aoTocar: () => abrir(context, VideoScreen(j.id)),
+                    ),
+                  ),
                 for (final a in apps) ...[_CartaoDoApp(a), const SizedBox(height: 14)],
                 if (apps.isNotEmpty)
-                  _Contorno(tr('cadastrarOutro'), Icons.add_rounded, () => abrir(context, const EditAppScreen())),
+                  Contorno(tr('cadastrarOutro'), Icons.add_rounded, () => abrir(context, const EditAppScreen())),
                 const SizedBox(height: 6),
                 Center(
                   child: TextButton(
@@ -135,30 +153,4 @@ class _CartaoDoApp extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Contorno extends StatelessWidget {
-  final String texto;
-  final IconData icone;
-  final VoidCallback aoTocar;
-  const _Contorno(this.texto, this.icone, this.aoTocar);
-
-  @override
-  Widget build(BuildContext context) => Material(
-        color: Colors.transparent,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(26), side: const BorderSide(color: Cores.linha, width: 2)),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: aoTocar,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 19),
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(icone, color: Cores.destaque),
-              const SizedBox(width: 8),
-              Text(texto, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600)),
-            ]),
-          ),
-        ),
-      );
 }

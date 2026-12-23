@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vixya_app/celular.dart';
 import 'package:vixya_app/i18n.dart';
-import 'package:vixya_app/screens/adjust_screen.dart';
 import 'package:vixya_app/screens/app_page.dart';
 import 'package:vixya_app/screens/edit_app_screen.dart';
 import 'package:vixya_app/screens/new_video_screen.dart';
@@ -15,16 +14,6 @@ import 'package:vixya_app/screens/video_screen.dart';
 import 'package:vixya_app/store.dart';
 
 import 'apoio.dart';
-
-const _plano = {
-  'duration': 14.0,
-  'scenes': [
-    {'source': 'img1', 'effects': [{'op': 'text', 'text': 'Pagando caro no mercado?', 'start': 0, 'end': 3}]},
-    {'source': 'video1', 'effects': [{'op': 'caption', 'text': 'O menor preço perto de você'}]},
-    {'source': 'img2', 'effects': [{'op': 'text', 'text': 'Baixe o Save List'}]},
-  ],
-  'narration': 'Compare os mercados antes de sair de casa. Baixe grátis.',
-};
 
 void main() {
   apoiar();
@@ -42,7 +31,6 @@ void main() {
     'roteiro': () => const VideoScreen('b1'),
     'montando': () => const VideoScreen('c1'),
     'falhou': () => const VideoScreen('d1'),
-    'textos': () => const AdjustScreen(jobId: 'a1', plan: _plano),
   };
 
   for (final MapEntry(key: nome, value: tela) in telas.entries) {

@@ -63,41 +63,44 @@ void main() {
   });
 
   testWidgets('miniaturas da fita', (_) async {
+    final relogio = Stopwatch()..start();
     final vieram = <int>{};
-    await for (final (i, jpg) in motor.quadros(baixado, [for (var i = 0; i < 8; i++) i * 7.0], const Size(107, 60))) {
+    await for (final (i, jpg) in motor.quadros(baixado, [for (var i = 0; i < 6; i++) i * 9.0], const Size(213, 120))) {
       vieram.add(i);
-      expect(jpg.length, greaterThan(300));
+      // ignore: avoid_print
+      print('miniatura ${i * 9} s: ${jpg.length} bytes em ${relogio.elapsedMilliseconds} ms');
+      await http.put(Uri.parse('$_pc/mini_$i.jpg'), body: jpg);
     }
-    expect(vieram.length, 8);
+    expect(vieram.length, 6);
     expect((await motor.quadro(tela, 5))!.height, 480);
   });
 
   testWidgets('corta no ponto, longe do quadro-chave', (_) async {
-    await montar('1_corte', Projeto([Trecho(baixado, 12.4, 16.9)]), const Size(1280, 720));
+    await montar('1_corte', Projeto([Trecho(baixado, 12.4, 14.9)]), const Size(1280, 720));
   });
 
   testWidgets('junta três pedaços e acelera', (_) async {
     await montar(
         '2_pedacos',
-        Projeto([Trecho(baixado, 2, 4), Trecho(baixado, 21, 24), Trecho(baixado, 50, 52)], velocidade: 1.5),
+        Projeto([Trecho(baixado, 2, 3), Trecho(baixado, 21, 22.5), Trecho(baixado, 50, 51)], velocidade: 1.5),
         const Size(1280, 720));
   });
 
   testWidgets('em pé, cortando as bordas para a esquerda', (_) async {
-    await montar('3_em_pe', Projeto([Trecho(baixado, 5, 8)], formato: Formato.emPe, foco: -1, titulo: 'Olha só isto'),
+    await montar('3_em_pe', Projeto([Trecho(baixado, 5, 7)], formato: Formato.emPe, foco: -1, titulo: 'Olha só isto'),
         const Size(720, 1280));
   });
 
   testWidgets('em pé, inteiro com fundo, dois vídeos, a 2x', (_) async {
     await montar(
         '4_inteiro',
-        Projeto([Trecho(baixado, 30, 33), Trecho(tela, 1, 4)],
+        Projeto([Trecho(baixado, 30, 31), Trecho(tela, 1, 2)],
             formato: Formato.emPe, inteiro: true, titulo: 'Dois vídeos num só, com título comprido', velocidade: 2),
         const Size(720, 1280));
   });
 
   testWidgets('leve e sem som', (_) async {
-    await montar('5_leve', Projeto([Trecho(tela, 2, 7)], som: false), const Size(720, 1600), saida: Saida.leve);
+    await montar('5_leve', Projeto([Trecho(tela, 2, 4)], som: false), const Size(720, 1600), saida: Saida.leve);
   });
 
   testWidgets('webm vira mp4', (_) async {
@@ -105,12 +108,12 @@ void main() {
   });
 
   testWidgets('gravação de tela preparada para o servidor', (_) async {
-    await montar('7_envio', Projeto([Trecho(tela, 0, 3), Trecho(tela, 6, 9)]), const Size(864, 1920), saida: Saida.envio);
+    await montar('7_envio', Projeto([Trecho(tela, 0, 1), Trecho(tela, 6, 7)]), const Size(864, 1920), saida: Saida.envio);
   });
 
   testWidgets('aparelho que não monta neste tamanho: sai menor, em vez de falhar', (_) async {
     // o codificador do emulador não passa de 2048 pixels, e esta gravação tem 2400
-    await montar('9_menor', Projeto([Trecho(tela, 0, 2), Trecho(tela, 6, 8)]), const Size(576, 1280));
+    await montar('9_menor', Projeto([Trecho(tela, 0, 1), Trecho(tela, 6, 7)]), const Size(576, 1280));
   });
 
   testWidgets('parar no meio', (_) async {

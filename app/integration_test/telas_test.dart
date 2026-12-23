@@ -45,11 +45,11 @@ void main() {
     await foto('tela2_recebido');
     await t.tap(find.text('Cortar um vídeo'));
     await esperar(find.text('Dividir'));
-    await t.pump(const Duration(seconds: 4)); // miniaturas
+    await t.pump(const Duration(seconds: 15)); // miniaturas: o emulador leva ~1 s em cada
     await foto('tela3_cortador');
 
     await t.timedDrag(find.byType(Fita), const Offset(-260, 0), const Duration(milliseconds: 900));
-    await t.pump(const Duration(seconds: 4));
+    await t.pump(const Duration(seconds: 8));
     final parou = agulha();
     expect(parou, isNot('0:00,0'));
     await foto('tela4_arrastou');
@@ -62,16 +62,18 @@ void main() {
 
     await t.tap(find.text('Começa aqui'));
     await t.pump(const Duration(milliseconds: 800));
-    await t.timedDrag(find.byType(Fita), const Offset(-60, 0), const Duration(milliseconds: 600));
-    await t.pump(const Duration(seconds: 1));
+    await t.timedDragFrom(t.getCenter(find.byType(Fita)) + const Offset(90, 0), const Offset(-40, 0),
+        const Duration(milliseconds: 900));
+    await t.pump(const Duration(seconds: 2));
     await t.tap(find.text('Termina aqui'));
     await t.pump(const Duration(seconds: 1));
+    final p = Store.corte.value!;
+    expect(p.trechos.single.ini, greaterThan(5));
+    expect(p.duracao, lessThan(12), reason: 'era para sobrar só um pedacinho');
     await t.tap(find.text('Formato'));
     await esperar(find.text('Em pé'));
     await t.tap(find.text('Em pé'));
     await t.pump(const Duration(seconds: 1));
-    await t.tap(find.text('Mostrar inteiro'));
-    await t.pump(const Duration(seconds: 2));
     await foto('tela5_formato');
     await t.tapAt(const Offset(200, 120));
     await t.pump(const Duration(seconds: 1));
@@ -81,9 +83,9 @@ void main() {
     await t.tap(find.text('Salvar na galeria'));
     await t.pump(const Duration(seconds: 3));
     await foto('tela6_salvando');
-    await esperar(find.text('Salvo na galeria'), segundos: 400);
+    await esperar(find.text('Salvo na galeria'), segundos: 240);
     await foto('tela7_salvo');
     final galeria = (await http.get(Uri.parse('$_pc/galeria'))).body;
     expect(galeria, contains('Vixya'), reason: galeria);
-  }, timeout: const Timeout(Duration(minutes: 12)));
+  }, timeout: const Timeout(Duration(minutes: 9)));
 }

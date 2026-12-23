@@ -1,7 +1,7 @@
 name: vixya_app
-description: "Vixya — cliente do gerador automático de vídeos de marketing."
+description: "Vixya — vídeos de divulgação dos seus apps, e cortes de qualquer vídeo."
 publish_to: 'none'
-version: 0.2.0+31
+version: 0.3.0+32
 
 environment:
   sdk: ^3.12.2

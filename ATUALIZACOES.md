@@ -2,6 +2,14 @@
 
 Topo = mais recente. Reconstruído em 2026-12-22 a partir do histórico do git. Melhorias só do servidor não pedem versão nova do app.
 
+## v0.3.0 — 2026-12-23
+**Aba nova: Cortar.** Serve para qualquer vídeo que esteja no celular: gravado, recebido ou baixado da internet. Arraste a fita até o ponto e toque em "Começa aqui", "Termina aqui",
+"Dividir" ou "Apagar pedaço". Dá para juntar vídeos, deixar em pé para Shorts e Reels, pôr título, mudar a velocidade, tirar o som e dividir em partes para o Status. Nada é
+enviado: tudo acontece no aparelho, e o resultado vai para a galeria.
+**Compartilhar com o Vixya:** na galeria, toque em Compartilhar e escolha o Vixya.
+**Editar cenas:** na prévia, cada cena aparece com a imagem, o texto e a fala. Troque a ordem, escolha outro momento da gravação, encurte, apague ou crie uma cena.
+A gravação é aparada e reduzida no celular antes de enviar: sobe mais rápido. O vídeo pronto fica guardado no celular sozinho.
+
 ## v0.2.0 — 2026-12-23
 Aplicativo todo redesenhado, em volta dos seus apps. Cada app ganha um cartão com a capa do último vídeo e o botão "Novo vídeo". Para pedir um vídeo, basta a frase e os
 arquivos: voz, música e formato já vêm escolhidos. O envio mostra a porcentagem. O app diz quando falta o roteiro e copia o pedido para você colar no Claude. Os vídeos prontos

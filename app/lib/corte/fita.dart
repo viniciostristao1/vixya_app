@@ -18,8 +18,12 @@ class Fita extends StatefulWidget {
   final Quadros quadros;
 
   /// Uma ponta foi puxada. [soltou] vem uma vez, no fim: é a hora de guardar o "desfazer".
-  final void Function(Projeto p, {required bool soltou}) aoPuxar;
-  const Fita({super.key, required this.projeto, required this.tocador, required this.quadros, required this.aoPuxar});
+  /// Sem isto, as pontas não aparecem.
+  final void Function(Projeto p, {required bool soltou})? aoPuxar;
+
+  /// Destaca este trecho (começo e fim) em vez do pedaço da agulha.
+  final (double, double)? janela;
+  const Fita({super.key, required this.projeto, required this.tocador, required this.quadros, this.aoPuxar, this.janela});
 
   static const altura = 96.0;
 
@@ -40,6 +44,7 @@ class _FitaState extends State<Fita> with SingleTickerProviderStateMixin {
   // ponta sendo puxada: a fita fica parada em [_parada] e só a ponta anda
   (int, bool)? _ponta; // (pedaço, é a da esquerda)
   double? _parada;
+  bool _duvida = false; // a ponta está debaixo da agulha: o dedo pode querer uma ou outra
 
   @override
   void initState() {
@@ -92,14 +97,19 @@ class _FitaState extends State<Fita> with SingleTickerProviderStateMixin {
     _escala = 1;
     if (widget.tocador.tocando) widget.tocador.pausar();
     _ponta = null;
+    _duvida = false;
     _dedo = d.localFocalPoint.dx;
     if (d.pointerCount > 1) return;
     _dedo = _desceu ?? _dedo;
     _desceu = null;
+    if (widget.aoPuxar == null) return;
     final m = _mapa, i = widget.tocador.atual, x = _dedo;
     // a área de toque fica mais para fora do pedaço: por dentro, o dedo quer é arrastar a fita
-    if (x > m.x(m.ini(i)) - 34 && x < m.x(m.ini(i)) + 8) _ponta = (i, true);
-    if (x > m.x(m.fim(i)) - 8 && x < m.x(m.fim(i)) + 34) _ponta = (i, false);
+    for (final (esquerda, fora) in [(true, m.x(m.ini(i)) - x), (false, x - m.x(m.fim(i)))]) {
+      if (fora < -8 || fora > 34) continue;
+      _ponta = (i, esquerda);
+      _duvida = fora < 12 && ((esquerda ? m.ini(i) : m.fim(i)) - m.t).abs() * _pps < 14;
+    }
   }
 
   void _andou(ScaleUpdateDetails d) {
@@ -112,6 +122,12 @@ class _FitaState extends State<Fita> with SingleTickerProviderStateMixin {
     }
     final dt = (d.localFocalPoint.dx - _dedo) / _pps;
     _dedo = d.localFocalPoint.dx;
+    if (_duvida && dt != 0) {
+      // logo depois de "Começa aqui", a ponta fica na agulha: se a fita pode andar para esse lado, é
+      // ela que anda, senão o arrasto desfaria o corte
+      if (dt < 0 ? widget.tocador.t < widget.projeto.duracao - .01 : widget.tocador.t > .01) _ponta = null;
+      _duvida = false;
+    }
     if (_ponta case (final i, final esquerda) when dt != 0) {
       final velho = widget.projeto.trechos[i];
       final p = esquerda
@@ -120,7 +136,7 @@ class _FitaState extends State<Fita> with SingleTickerProviderStateMixin {
       final novo = p.trechos[i], andou = esquerda ? novo.ini - velho.ini : novo.fim - velho.fim;
       if (andou.abs() > 1e-6) {
         _parada = (_parada ?? widget.tocador.t) - (esquerda ? andou : 0);
-        widget.aoPuxar(p, soltou: false);
+        widget.aoPuxar!(p, soltou: false);
         widget.tocador.espiar(i, esquerda ? novo.ini : novo.fim - .03);
       }
       if (_parada != null) return;
@@ -133,7 +149,7 @@ class _FitaState extends State<Fita> with SingleTickerProviderStateMixin {
     if (_ponta case (final i, final esquerda) when _parada != null) {
       _ponta = null;
       _parada = null;
-      widget.aoPuxar(widget.projeto, soltou: true);
+      widget.aoPuxar!(widget.projeto, soltou: true);
       final m = _mapa;
       widget.tocador.irPara(esquerda ? m.ini(i) : m.fim(i) - .02);
       return;
@@ -172,7 +188,7 @@ class _FitaState extends State<Fita> with SingleTickerProviderStateMixin {
             child: RepaintBoundary(
               child: CustomPaint(
                 size: Size(c.maxWidth, Fita.altura),
-                painter: _Pintor(() => _mapa, widget.tocador, widget.quadros, () => _ponta?.$1 ?? widget.tocador.atual),
+                painter: _Pintor(() => _mapa, widget.tocador, widget.quadros, () => _ponta?.$1 ?? widget.tocador.atual, widget.janela),
               ),
             ),
           ),
@@ -220,7 +236,8 @@ class _Pintor extends CustomPainter {
   final Tocador tocador;
   final Quadros quadros;
   final int Function() atual;
-  _Pintor(this.mapa, this.tocador, this.quadros, this.atual) : super(repaint: Listenable.merge([tocador, quadros]));
+  final (double, double)? janela;
+  _Pintor(this.mapa, this.tocador, this.quadros, this.atual, this.janela) : super(repaint: Listenable.merge([tocador, quadros]));
 
   static const _ponta = 13.0;
 
@@ -260,7 +277,20 @@ class _Pintor extends CustomPainter {
           Paint()..filterQuality = FilterQuality.low);
     }
     fechar();
-    _moldura(canvas, caixa(i));
+    if (janela case (final a, final b)) {
+      final apagado = Paint()..color = const Color(0x9912302A);
+      canvas
+        ..drawRect(Rect.fromLTRB(0, _Mapa.topo, max(0, m.x(a)), _Mapa.base), apagado)
+        ..drawRect(Rect.fromLTRB(m.x(b), _Mapa.topo, max(s.width, m.x(b)), _Mapa.base), apagado)
+        ..drawRRect(
+            RRect.fromLTRBR(m.x(a) - 1.5, _Mapa.topo - 1.5, m.x(b) + 1.5, _Mapa.base + 1.5, const Radius.circular(8)),
+            Paint()
+              ..color = Cores.destaque
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 3);
+    } else {
+      _moldura(canvas, caixa(i));
+    }
     // agulha
     final x = s.width / 2, tinta = Paint()..color = Cores.creme;
     canvas

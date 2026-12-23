@@ -11,8 +11,10 @@ class Quadros extends ChangeNotifier {
   static const _maximo = 260; // ~25 MB
   final _prontos = <(String, int), ui.Image>{}; // (vídeo, milésimos), do mais antigo ao mais novo
   final _naoVem = <(String, int)>{};
-  StreamSubscription<(int, Uint8List)>? _pedido;
-  Set<(String, int)> _pedindo = {};
+  StreamSubscription<void>? _pedido;
+  Set<(String, int)> _pedindo = {}; // o que ainda vem do pedido em andamento
+  final _conhecidos = <String>{}; // vídeos que já têm a visão geral
+  bool _geral = false; // o pedido em andamento é o dela: não se troca
   bool _fechado = false;
 
   /// A miniatura do instante, ou a mais próxima que já houver.
@@ -27,28 +29,37 @@ class Quadros extends ChangeNotifier {
     return melhor;
   }
 
+  /// Pede o que falta do que está aparecendo. Um pedido por vez, trocado só quando nada do que ele
+  /// ainda traz serve: recomeçar a cada pedaço de arrasto faria nenhum terminar.
   void pedir(Iterable<(Fonte, int)> visiveis) {
-    final faltam = [
+    final faltam = {
       for (final (f, ms) in visiveis)
-        if (!_prontos.containsKey((f.uri, ms)) && !_naoVem.contains((f.uri, ms))) (f, ms)
-    ];
-    if (faltam.isEmpty || faltam.every((x) => _pedindo.contains((x.$1.uri, x.$2)))) return;
+        if (!_prontos.containsKey((f.uri, ms)) && !_naoVem.contains((f.uri, ms))) (f.uri, ms): f
+    };
+    if (faltam.isEmpty || _geral || _pedindo.any(faltam.containsKey)) return;
     _pedido?.cancel();
     // um vídeo por vez; os dos outros são pedidos quando este terminar
-    final f = faltam.first.$1;
-    final ms = {for (final (g, m) in faltam) if (g.uri == f.uri) m}.toList()..sort();
-    _pedindo = {for (final m in ms) (f.uri, m)};
+    final f = faltam.values.first;
+    // na primeira vez vem junto uma visão geral do vídeo, para haver sempre uma figura parecida
+    _geral = _conhecidos.add(f.uri);
+    final ms = {
+      for (final (uri, m) in faltam.keys) if (uri == f.uri) m,
+      if (_geral) for (var i = 0; i < 10; i++) (f.duracao * 100 * (i + .5)).round(),
+    }.toList()
+      ..sort();
+    final minhas = _pedindo = {for (final m in ms) (f.uri, m)};
     void acabou() {
-      _naoVem.addAll(_pedindo.where((k) => !_prontos.containsKey(k)));
+      if (_pedindo != minhas) return;
+      _naoVem.addAll(minhas);
       _pedindo = {};
+      _geral = false;
       if (!_fechado) notifyListeners();
     }
 
-    final pedido = Motor.atual.quadros(f, [for (final m in ms) m / 1000], ui.Size(120 * f.tamanho.aspectRatio, 120));
-    _pedido = pedido.asyncMap((q) async {
-      await _guardar((f.uri, ms[q.$1]), q.$2);
-      return q;
-    }).listen((_) {}, onDone: acabou, onError: (_) => acabou(), cancelOnError: true);
+    _pedido = Motor.atual
+        .quadros(f, [for (final m in ms) m / 1000], ui.Size(120 * f.tamanho.aspectRatio, 120))
+        .asyncMap((q) => _guardar((f.uri, ms[q.$1]), q.$2))
+        .listen((_) {}, onDone: acabou, onError: (_) => acabou(), cancelOnError: true);
   }
 
   Future<void> _guardar((String, int) chave, Uint8List jpg) async {
@@ -56,6 +67,7 @@ class Quadros extends ChangeNotifier {
     if (_fechado) return img.dispose();
     _prontos.remove(chave)?.dispose();
     _prontos[chave] = img;
+    _pedindo.remove(chave);
     while (_prontos.length > _maximo) {
       _prontos.remove(_prontos.keys.first)!.dispose();
     }

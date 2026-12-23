@@ -167,9 +167,31 @@ void main() {
     expect(Store.corte.value, isNull); // nada foi cortado
   });
 
+  teste('arrastar a partir da agulha não desfaz o "Começa aqui"', (t) async {
+    await preparar();
+    await mostrar(t, CutScreen(inteira));
+    await irPara(t, '0:30');
+    await tocarEm(t, 'Começa aqui');
+    await t.timedDrag(find.byType(Fita), const Offset(-60, 0), const Duration(milliseconds: 400));
+    await t.pumpAndSettle();
+    expect((Store.corte.value!.trechos.single.ini, Store.corte.value!.duracao), (30, 66));
+    expect(agulha(t), isNot('0:00,0'));
+    // para o outro lado a fita não tem para onde ir: aí é a ponta
+    await irPara(t, '0');
+    await t.timedDrag(find.byType(Fita), const Offset(60, 0), const Duration(milliseconds: 400));
+    await t.pumpAndSettle();
+    expect(Store.corte.value!.trechos.single.ini, inInclusiveRange(33, 40));
+    // e pega por fora, ela volta a mostrar o que foi tirado
+    await t.timedDragFrom(t.getCenter(find.byType(Fita)) - const Offset(22, 0), const Offset(-60, 0),
+        const Duration(milliseconds: 400));
+    await t.pumpAndSettle();
+    expect(Store.corte.value!.trechos.single.ini, inInclusiveRange(26, 32));
+    await t.pump(const Duration(seconds: 1));
+  });
+
   teste('tocar pula o que foi tirado e para no fim', (t) async {
     await preparar();
-    await mostrar(t, CutScreen(const Projeto([Trecho(serra, 3, 5), Trecho(serra, 50, 52)])));
+    await mostrar(t, const CutScreen(Projeto([Trecho(serra, 3, 5), Trecho(serra, 50, 52)])));
     await assentar(t);
     await t.tap(find.byIcon(Icons.play_arrow_rounded));
     final vistos = <String>{};

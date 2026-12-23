@@ -25,6 +25,9 @@ import 'package:vixya_app/theme.dart';
 final _telas = Platform.environment['TELAS'];
 final capas = Platform.environment['CAPAS'];
 
+/// O que o app mandou ao servidor, por endereço.
+final mandado = <String, String>{};
+
 /// Servidor de mentira: responde o estado de cada vídeo e recusa o resto como faria sem arquivo.
 http.Client servidor() => MockClient((r) async {
       final caminho = r.url.path;
@@ -32,6 +35,8 @@ http.Client servidor() => MockClient((r) async {
       Object? corpo;
       if (caminho == '/health') corpo = {'disk_free_gb': 11};
       if (caminho == '/jobs') corpo = r.method == 'POST' ? {'job': 'zz1'} : [for (final j in Store.jobs.value) _job(j)];
+      if (r.method == 'POST') mandado[caminho] = utf8.decode(r.bodyBytes, allowMalformed: true);
+      if (caminho.endsWith('/version')) corpo = {'state': 'QUEUED'};
       if (m != null) {
         corpo = {
           ..._job(Store.job(m.group(1)!)!),
@@ -80,6 +85,11 @@ Future<void> preparar({bool vazio = false}) async {
     }
   }
   await Store.load(pasta: pasta);
+  // a cópia do que foi mandado para o vídeo a1
+  for (final (nome, figura) in [('print1.jpg', 'preco'), ('gravacao.mp4', 'lista')]) {
+    final f = Store.midiaDe('a1', nome)..parent.createSync(recursive: true);
+    capas == null ? f.writeAsBytesSync(_quadro(gravacao, 0)) : File('$capas/$figura.jpg').copySync(f.path);
+  }
 }
 
 Future<void> _carregarFontes() async {
@@ -102,12 +112,21 @@ Future<void> _carregarFontes() async {
 const serra = Fonte(uri: 'content://serra', nome: 'Trilha na serra.mp4', duracao: 96, tamanho: Size(1280, 720));
 const gravacao = Fonte(uri: 'content://tela', nome: 'Gravação de tela.mp4', duracao: 23.4, tamanho: Size(1220, 2712));
 
+/// Qual dos dois é este endereço; um arquivo mandado ao servidor também é a gravação.
+Fonte _fonte(String uri) => switch (uri) {
+      _ when uri.contains('serra') => serra,
+      'content://tela' => gravacao,
+      _ when uri.endsWith('gravacao.mp4') =>
+        Fonte(uri: uri.replaceFirst('file://', ''), nome: 'gravacao.mp4', duracao: 23.4, tamanho: gravacao.tamanho),
+      _ => throw const MotorErro('não abre'),
+    };
+
 /// O quadro de [f] no instante [s]: as figuras de CAPAS, ou um ponto se não houver.
 Uint8List _quadro(Fonte f, double s) {
   if (capas == null) {
     return base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
   }
-  final nome = f.uri == serra.uri ? 'serra_${'${(s / f.duracao * 11).round()}'.padLeft(2, '0')}' : 'lista';
+  final nome = f.uri == serra.uri ? 'serra_${'${(s / f.duracao * 11).round()}'.padLeft(2, '0')}' : s < 9 ? 'lista' : 'preco';
   return File('$capas/$nome.jpg').readAsBytesSync();
 }
 
@@ -117,8 +136,7 @@ class MotorFalso extends Motor {
   Completer<void>? segurar; // deixa a exportação parada no meio
 
   @override
-  Future<Fonte> abrir(String uri, String nome) async =>
-      [serra, gravacao].firstWhere((f) => f.uri == uri, orElse: () => throw const MotorErro('não abre'));
+  Future<Fonte> abrir(String uri, String nome) async => _fonte(uri);
 
   @override
   Stream<(int, Uint8List)> quadros(Fonte f, List<double> instantes, Size tamanho) =>
@@ -150,7 +168,7 @@ class VideoFalso extends VideoPlayerPlatform {
   @override
   Future<int?> createWithOptions(VideoCreationOptions o) async {
     final id = _fontes.length + 1;
-    _fontes[id] = [serra, gravacao].firstWhere((f) => f.uri == o.dataSource.uri);
+    _fontes[id] = _fonte(o.dataSource.uri!);
     _onde[id] = ValueNotifier(Duration.zero);
     return id;
   }

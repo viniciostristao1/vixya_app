@@ -204,6 +204,72 @@ class BotaoSecundario extends StatelessWidget {
       );
 }
 
+/// Cartão claro para a próxima coisa a fazer: um por tela, senão nenhum se destaca.
+class CartaoClaro extends StatelessWidget {
+  final Widget figura;
+  final String nome, texto;
+  final VoidCallback aoTocar;
+  const CartaoClaro({super.key, required this.figura, required this.nome, required this.texto, required this.aoTocar});
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: Cores.creme,
+        borderRadius: BorderRadius.circular(22),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: aoTocar,
+          child: Stack(children: [
+            Positioned(left: 0, top: 0, bottom: 0, width: 84, child: figura),
+            Container(
+              constraints: const BoxConstraints(minHeight: 92),
+              padding: const EdgeInsets.fromLTRB(99, 16, 14, 16),
+              child: Row(children: [
+                Expanded(
+                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(nome, maxLines: 2, overflow: TextOverflow.ellipsis, style: titulo(18.5, cor: Cores.preto)),
+                    const SizedBox(height: 4),
+                    Text(texto,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 14, color: Cores.preto.withValues(alpha: .72))),
+                  ]),
+                ),
+                const SizedBox(width: 12),
+                const Icon(Icons.arrow_forward_rounded, color: Cores.preto),
+              ]),
+            ),
+          ]),
+        ),
+      );
+}
+
+/// Botão só de contorno: acrescentar mais um a uma lista.
+class Contorno extends StatelessWidget {
+  final String texto;
+  final IconData icone;
+  final VoidCallback aoTocar;
+  const Contorno(this.texto, this.icone, this.aoTocar, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: Colors.transparent,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(26), side: const BorderSide(color: Cores.linha, width: 2)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: aoTocar,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 19),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(icone, color: Cores.destaque),
+              const SizedBox(width: 8),
+              Text(texto, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600)),
+            ]),
+          ),
+        ),
+      );
+}
+
 /// Escolha de um entre vários, em pílulas. A marcada fica na cor de destaque.
 class Escolha<T> extends StatelessWidget {
   final Map<T, String> opcoes;
