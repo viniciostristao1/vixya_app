@@ -140,11 +140,15 @@ const Map<String, (String, String, String)> kTextos = {
   'qualApp': ('Qual app vamos gravar?', '¿Qué app vamos a grabar?', 'Which app are we recording?'),
   'buscarApp': ('Procurar app', 'Buscar app', 'Search apps'),
   'gravarDica1': (
-    'Use o app devagar, como se mostrasse a um amigo.',
-    'Usa la app despacio, como si se la mostraras a un amigo.',
-    'Use the app slowly, as if showing it to a friend.',
+    'O Android vai pedir permissão: toque em Iniciar.',
+    'Android va a pedir permiso: toca en Iniciar.',
+    'Android will ask for permission: tap Start.',
   ),
-  'gravarDica2': ('De 10 a 40 segundos bastam.', 'Con 10 a 40 segundos basta.', '10 to 40 seconds is enough.'),
+  'gravarDica2': (
+    'Use o app devagar, de 10 a 40 segundos.',
+    'Usa la app despacio, de 10 a 40 segundos.',
+    'Use the app slowly, for 10 to 40 seconds.',
+  ),
   'gravarDica3': (
     'Para terminar, volte ao Vixya. O começo e o fim já saem cortados.',
     'Para terminar, vuelve a Vixya. El comienzo y el final ya salen recortados.',

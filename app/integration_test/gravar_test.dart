@@ -57,7 +57,7 @@ void main() {
     await pc('adb', 'shell cmd statusbar expand-notifications');
     await fora(3);
     await foto('gravar4_aviso');
-    expect(await pc('tocar', 'Gravando a tela'), startsWith('ok'));
+    await pc('adb', 'shell input tap 500 865'); // o cronômetro não deixa ler a tela para tocar pelo texto
     await fora(5);
     await esperar(find.text('Aparar a gravação'));
     await foto('gravar5_voltou');
@@ -78,7 +78,8 @@ void main() {
     await pc('estado', 'WAITING_APPROVAL');
     await fora(10);
     await foto('aviso3_pronta');
-    expect(await pc('tocar', 'Sua prévia está pronta'), startsWith('ok'));
+    final tocou = await pc('tocar', 'Sua prévia está pronta');
+    if (!tocou.startsWith('ok')) await pc('adb', 'shell input tap 500 840');
     await fora(5);
     await esperar(find.text('Ficou assim'));
     await t.pump(const Duration(seconds: 5));

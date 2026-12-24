@@ -41,8 +41,8 @@ Future<String?> prepararGravacao(BuildContext context, AppProfile? app, Future<L
         ]),
         const SizedBox(height: 16),
         for (final (icone, texto) in [
-          (Icons.touch_app_rounded, 'gravarDica1'),
-          (Icons.timer_rounded, 'gravarDica2'),
+          (Icons.verified_user_rounded, 'gravarDica1'),
+          (Icons.touch_app_rounded, 'gravarDica2'),
           (Icons.keyboard_return_rounded, 'gravarDica3'),
         ])
           Padding(

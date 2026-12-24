@@ -116,14 +116,6 @@ void main() {
     await montar('9_menor', Projeto([Trecho(tela, 0, 1), Trecho(tela, 6, 7)]), const Size(576, 1280));
   });
 
-  testWidgets('parar no meio', (_) async {
-    final f = File('${pasta.path}/parado.mp4');
-    final fim = expectLater(motor.exportar(Projeto([Trecho(tela, 0, 10)], formato: Formato.quadrado), f), throwsA(isA<Parado>()));
-    await Future<void>.delayed(const Duration(seconds: 1));
-    await motor.parar();
-    await fim;
-  });
-
   testWidgets('vídeo compartilhado por outro app, lido no lugar', (_) async {
     await Celular.ligar();
     final chegou = Completer<Midia>();
@@ -135,5 +127,18 @@ void main() {
     await montar('8_compartilhado', Projeto([Trecho(await motor.abrir(m.uri, m.nome), 40.2, 42.2)]), const Size(1280, 720));
     final copia = await Celular.copiar(m, File('${pasta.path}/copia.${m.extensao}'));
     expect(copia.lengthSync(), File('${pasta.path}/baixado.mp4').lengthSync());
+  });
+
+  // por último: no Android 16 emulado, parar já derrubou o app (o Media3 solta o leitor ainda em uso)
+  testWidgets('parar no meio, em vários pontos', (_) async {
+    for (final ms in [300, 700, 1200, 2000, 3000]) {
+      final f = File('${pasta.path}/parado.mp4');
+      final fim = expectLater(motor.exportar(Projeto([Trecho(tela, 0, 10)], formato: Formato.quadrado), f), throwsA(isA<Parado>()));
+      await Future<void>.delayed(Duration(milliseconds: ms));
+      await motor.parar();
+      await fim;
+      // ignore: avoid_print
+      print('parou depois de $ms ms');
+    }
   });
 }
