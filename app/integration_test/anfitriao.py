@@ -3,7 +3,7 @@
 
 Entrega os vídeos de teste, guarda o que o app devolve, fotografa a tela e compartilha um vídeo
 com o app do jeito que a galeria faria. Também toca na tela fora do app, pelo texto, e faz o papel
-do servidor do Vixya com um vídeo só, que fica no estado que o teste mandar.
+do servidor do Vixya com um vídeo só, que fica pronto quando o teste mandar.
 """
 import http.server
 import json
@@ -12,6 +12,7 @@ import re
 import shlex
 import subprocess
 import sys
+import threading
 import time
 import urllib.parse
 import xml.etree.ElementTree as ET
@@ -39,6 +40,20 @@ def compartilhar(nome: str) -> str:
     uri = f"content://media/external/video/media/{achado[1]}"
     return adb("shell", "am", "start", "-a", "android.intent.action.SEND", "-t", "video/mp4", "-d", uri,
                "--grant-read-uri-permission", "-n", "com.vinyapps.vixya_app/.MainActivity").decode()
+
+
+def fotografar(nome: str) -> None:
+    (SAIDA / f"{nome}.png").write_bytes(adb("exec-out", "screencap", "-p"))
+
+
+def ficou_pronto() -> None:
+    """O vídeo fica pronto com o Vixya fechado: espera o aviso e toca nele. Sozinho, porque o Android congela o app
+    (e o teste, que roda dentro dele) assim que o aviso sai."""
+    VIDEO["state"] = "WAITING_APPROVAL"
+    time.sleep(10)
+    fotografar("aviso3_pronta")
+    if not tocar("Sua prévia está pronta").startswith("ok"):
+        adb("shell", "input", "tap", "500", "840")
 
 
 def tocar(textos: str, tocando: bool = True) -> str:
@@ -76,7 +91,7 @@ class Pedido(http.server.BaseHTTPRequestHandler):
         pedido = urllib.parse.unquote(u.query)
         nome = pathlib.Path(pedido or urllib.parse.unquote(u.path)).name
         if u.path == "/foto":
-            (SAIDA / f"{nome}.png").write_bytes(adb("exec-out", "screencap", "-p"))
+            fotografar(nome)
             self._responder(b"ok")
         elif u.path == "/compartilhar":
             self._responder(compartilhar(nome).encode())
@@ -84,8 +99,8 @@ class Pedido(http.server.BaseHTTPRequestHandler):
             self._responder(adb(*shlex.split(pedido)))
         elif u.path in ("/tocar", "/tem"):
             self._responder(tocar(pedido, tocando=u.path == "/tocar").encode())
-        elif u.path == "/estado":
-            VIDEO["state"] = pedido
+        elif u.path == "/pronto":
+            threading.Thread(target=ficou_pronto).start()
             self._responder(b"ok")
         elif u.path == "/health":                         # sem isto, o app procura o endereço de verdade
             self._responder(b'{"ok": true, "ia": true}')

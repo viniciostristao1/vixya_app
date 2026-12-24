@@ -83,13 +83,9 @@ void main() {
     await pc('adb', 'shell cmd statusbar expand-notifications');
     await fora(3);
     await foto('aviso2_andando');
-    await pc('estado', 'WAITING_APPROVAL');
-    await fora(10);
-    await foto('aviso3_pronta');
-    final tocou = await pc('tocar', 'Sua prévia está pronta');
-    if (!tocou.startsWith('ok')) await pc('adb', 'shell input tap 500 840');
-    await fora(5);
-    await esperar(t, find.text('Ficou assim'));
+    await pc('pronto', ''); // o computador espera o aviso e toca nele
+    await fora(20);
+    await esperar(t, find.text('Ficou assim'), segundos: 90);
     await t.pump(const Duration(seconds: 5));
     await foto('aviso4_aberto');
     final servicos = await pc('adb', 'shell dumpsys activity services com.vinyapps.vixya_app');
