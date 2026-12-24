@@ -153,5 +153,8 @@ void main() {
     await foto('ouvindo3_voltou');
     expect(find.textContaining('O Android calou o microfone'), findsNothing, reason: 'com Acessibilidade, ouve durante a chamada');
     await tocando.dispose();
+    await pc('adb', 'shell settings put secure accessibility_enabled 0');
+    await pc('adb', 'shell settings delete secure enabled_accessibility_services');
+    await fora(3); // ligada, ela deixa o Flutter descrevendo a tela, e o teste reclama ao acabar
   }, timeout: const Timeout(Duration(minutes: 8)));
 }

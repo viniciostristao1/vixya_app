@@ -28,11 +28,11 @@ void main() {
     expect(find.text('Gravado. Já tirei o começo e o fim.'), findsOneWidget);
     expect(find.text('Gravar agora'), findsNothing);
     expect(find.text('Aparar a gravação'), findsOneWidget);
-    // 23,4 s gravados: sai até meio segundo depois de o app abrir (1,6) e os 2 da volta
+    // 23,4 s gravados: saem a abertura do outro app (1,6 e um pouco) e os 2 da volta
     await t.tap(find.text('Fazer meu vídeo'));
     await assentar(t);
     final t1 = motor.feitos.single.$1.trechos.single;
-    expect(t1.ini, closeTo(2, .01));
+    expect(t1.ini, closeTo(2.4, .01));
     expect(t1.fim, closeTo(21.4, .01));
   });
 
@@ -159,6 +159,6 @@ void main() {
   test('gravação curta demais não é aparada', () {
     const curta = Fonte(uri: '/x.mp4', nome: 'x', duracao: 4, tamanho: Size(1080, 2400));
     expect(Projeto.daTela(curta, 1.5).duracao, 4);
-    expect(Projeto.daTela(gravacao, 0).duracao, closeTo(21, .01));
+    expect(Projeto.daTela(gravacao, 0).duracao, closeTo(20.6, .01));
   });
 }

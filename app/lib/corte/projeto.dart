@@ -75,7 +75,7 @@ class Projeto {
   /// A tela que o próprio Vixya gravou: sai sem a abertura do outro app ([util] = quando ele apareceu) e sem o gesto de
   /// voltar. Nada se perde: em "Aparar" dá para puxar as pontas de volta.
   factory Projeto.daTela(Fonte f, double util) {
-    final ini = util + .4, fim = f.duracao - 2;
+    final ini = util + .8, fim = f.duracao - 2;
     return fim - ini < 1.5 ? Projeto.de(f) : Projeto([Trecho(f, ini, fim)]);
   }
 

@@ -52,7 +52,7 @@ else
   toca 'Começar a gravar'
   sleep 5
   pedir foto release5_pergunta
-  toca 'Start now|Start|Start recording'
+  toca 'Share screen|Start now|Start'
   sleep 8
   pedir foto release6_gravando
   adb shell am start -n com.vinyapps.vixya_app/.MainActivity
@@ -70,7 +70,7 @@ else
   pedir foto release8_microfone
   toca 'While using the app|Only this time'
   sleep 3
-  toca 'Start now|Start|Start recording'
+  toca 'Share screen|Start now|Start'
   sleep 8
   adb shell am start -n com.vinyapps.vixya_app/.MainActivity
   sleep 8

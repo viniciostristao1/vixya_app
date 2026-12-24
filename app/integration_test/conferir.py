@@ -14,9 +14,11 @@ for v in sorted(pathlib.Path(sys.argv[1]).glob("*.mp4")):
         continue
     img = next(s for s in d["streams"] if s["codec_type"] == "video")
     som = next((s["codec_name"] for s in d["streams"] if s["codec_type"] == "audio"), "sem som")
-    if som != "sem som":                          # -91 dB é silêncio absoluto
+    if som != "sem som":                          # -91 dB é silêncio absoluto; o som tem de acabar junto com a imagem
         r = subprocess.run(["ffmpeg", "-i", str(v), "-vn", "-af", "volumedetect", "-f", "null", "-"], capture_output=True, text=True)
         som += " " + "/".join(re.findall(r"(?:mean|max)_volume: (\S+)", r.stderr)) + " dB"
+        a = next(s for s in d["streams"] if s["codec_type"] == "audio")
+        som += f", de {float(a['start_time']):.2f} a {float(a['start_time']) + float(a['duration']):.2f} s"
     n, dur = int(img.get("nb_frames", 0)), float(d["format"]["duration"])
     print(f"{v.name:26} {dur:6.2f} s  {img['width']}x{img['height']}  {img['codec_name']}  {n / dur:5.1f} q/s  "
           f"{int(d['format']['bit_rate']) / 1e6:5.2f} Mb/s  {som}")

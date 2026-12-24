@@ -140,9 +140,9 @@ const Map<String, (String, String, String)> kTextos = {
   'qualApp': ('Qual app vamos gravar?', '¿Qué app vamos a grabar?', 'Which app are we recording?'),
   'buscarApp': ('Procurar app', 'Buscar app', 'Search apps'),
   'gravarDica1': (
-    'O Android vai pedir permissão: toque em Iniciar.',
-    'Android va a pedir permiso: toca en Iniciar.',
-    'Android will ask for permission: tap Start.',
+    'O Android vai pedir permissão: toque em "Compartilhar tela" ou "Iniciar".',
+    'Android va a pedir permiso: toca en "Compartir pantalla" o "Iniciar".',
+    'Android will ask for permission: tap "Share screen" or "Start".',
   ),
   'gravarDica2': (
     'Use o app devagar, de 10 a 40 segundos.',

@@ -50,6 +50,9 @@ class Som(c: Context, tela: MediaProjection, private val filme: Filme, private v
     @Volatile var calado = false
         private set
 
+    private var comeco = 0L // microssegundos do relógio do aparelho
+    private var blocos = 0L // já escritos
+
     private fun formato(canais: Int) =
         AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(TAXA).setChannelMask(canais).build()
 
@@ -62,20 +65,25 @@ class Som(c: Context, tela: MediaProjection, private val filme: Filme, private v
         try {
             aparelho.startRecording()
             mic.startRecording()
-            val comeco = System.nanoTime() / 1000
+            comeco = System.nanoTime() / 1000
             val pcm = ShortArray(BLOCO * 2)
             val voz = ShortArray(BLOCO)
-            var blocos = 0L
+            var atrasados = 0
             while (!acabou()) {
                 if (blocos % 24 == 0L) conferirChamada() // a cada meio segundo
                 ler(aparelho, pcm)
                 ler(mic, voz)
                 val ganho = if (emChamada) 3 else 1 // esta entrada vem crua, sem o reforço que o Android dá à voz
                 for (i in pcm.indices) pcm[i] = (pcm[i] + voz[i / 2] * ganho).coerceIn(-32768, 32767).toShort()
-                codificar(pcm, comeco + blocos++ * BLOCO * 1_000_000 / TAXA, false)
-                faixa.escoar(0)
+                escrever(pcm)
+                // o que só esperava na fila é lido num instante; atraso que dura um segundo é som que se perdeu
+                atrasados = if (atraso() > 200_000) atrasados + 1 else 0
+                if (atrasados > 48) {
+                    acertar()
+                    atrasados = 0
+                }
             }
-            codificar(ShortArray(BLOCO * 2), comeco + blocos * BLOCO * 1_000_000 / TAXA, true)
+            escrever(ShortArray(BLOCO * 2), fim = true)
             var voltas = 0
             while (faixa.escoar(100_000) && voltas++ < 20) Unit
         } finally {
@@ -94,6 +102,7 @@ class Som(c: Context, tela: MediaProjection, private val filme: Filme, private v
             mic.release()
             mic = microfone()
             mic.startRecording()
+            acertar()
         } else if (agora && !calado && mic.activeRecordingConfiguration?.isClientSilenced == true) {
             Log.w("Vixya", "o Android calou o microfone na chamada")
             calado = true
@@ -114,11 +123,25 @@ class Som(c: Context, tela: MediaProjection, private val filme: Filme, private v
         }
     }
 
-    private fun codificar(pcm: ShortArray, us: Long, fim: Boolean) {
+    /** Quanto o som escrito está atrás do relógio, em microssegundos. */
+    private fun atraso() = System.nanoTime() / 1000 - comeco - blocos * BLOCO * 1_000_000 / TAXA
+
+    /** Joga fora o que ficou para trás e completa com silêncio: senão, dali em diante, a voz sairia antes da imagem. */
+    private fun acertar() {
+        val sobra = ShortArray(BLOCO)
+        for (r in listOf(aparelho, mic)) while (r.read(sobra, 0, BLOCO, AudioRecord.READ_NON_BLOCKING) == BLOCO) Unit
+        val silencio = ShortArray(BLOCO * 2)
+        while (atraso() > 40_000) escrever(silencio)
+    }
+
+    private fun escrever(pcm: ShortArray, fim: Boolean = false) {
+        val us = comeco + blocos++ * BLOCO * 1_000_000 / TAXA
         val i = faixa.codec.dequeueInputBuffer(200_000)
-        if (i < 0) return // o codificador engasgou: falta um pedacinho de som
-        faixa.codec.getInputBuffer(i)!!.order(ByteOrder.nativeOrder()).asShortBuffer().put(pcm)
-        faixa.codec.queueInputBuffer(i, 0, pcm.size * 2, us, if (fim) MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0)
+        if (i >= 0) { // senão o codificador engasgou, e falta um pedacinho
+            faixa.codec.getInputBuffer(i)!!.order(ByteOrder.nativeOrder()).asShortBuffer().put(pcm)
+            faixa.codec.queueInputBuffer(i, 0, pcm.size * 2, us, if (fim) MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0)
+        }
+        if (!fim) faixa.escoar(0)
     }
 
     private companion object {
