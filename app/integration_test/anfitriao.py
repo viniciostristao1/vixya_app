@@ -55,7 +55,7 @@ def tocar(textos: str, tocando: bool = True) -> str:
         vistos = [t for t, _ in achados if t]
         for quero in textos.split("|"):
             for t, onde in achados:
-                if t.strip() == quero:
+                if t.split("\n")[0].strip() == quero:     # a aba diz também "2 de 4", noutra linha
                     x1, y1, x2, y2 = map(int, re.findall(r"\d+", onde))
                     if tocando:
                         adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
@@ -87,6 +87,8 @@ class Pedido(http.server.BaseHTTPRequestHandler):
         elif u.path == "/estado":
             VIDEO["state"] = pedido
             self._responder(b"ok")
+        elif u.path == "/health":                         # sem isto, o app procura o endereço de verdade
+            self._responder(b'{"ok": true, "ia": true}')
         elif u.path == "/jobs/v9":
             self._responder(json.dumps(VIDEO).encode())
         elif u.path == "/jobs/v9/preview":

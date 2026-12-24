@@ -2,7 +2,7 @@ name: Testar no Android
 
 # Roda o app num Android emulado: corta vídeos de verdade, recebe um "Compartilhar", grava outro app,
 # avisa e fotografa as telas. Só em ramo teste/*, então nunca mexe no APK publicado. Um Android 14 e
-# um 16 (gravar a tela e avisar mudam a cada versão): artefatos "android-34" e "android-36".
+# um 16 (gravar a tela e avisar mudam a cada versão), cada um em duas partes: "corte" e "gravar".
 on:
   push:
     branches: ['teste/**']
@@ -26,6 +26,7 @@ jobs:
       fail-fast: false
       matrix:
         api: [34, 36]
+        parte: [corte, gravar]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -65,10 +66,10 @@ jobs:
           cores: 4
           ram-size: 4096M
           disable-animations: true
-          script: bash app/integration_test/rodar.sh
+          script: bash app/integration_test/rodar.sh ${{ matrix.parte }}
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: android-${{ matrix.api }}
+          name: android-${{ matrix.api }}-${{ matrix.parte }}
           path: saida/

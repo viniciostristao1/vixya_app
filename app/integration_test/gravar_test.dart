@@ -9,6 +9,7 @@ import 'package:video_player/video_player.dart';
 import 'package:vixya_app/celular.dart';
 import 'package:vixya_app/config.dart';
 import 'package:vixya_app/main.dart';
+import 'package:vixya_app/screens/cut_screen.dart';
 import 'package:vixya_app/screens/cut_tab.dart';
 import 'package:vixya_app/store.dart';
 import 'package:vixya_app/theme.dart';
@@ -29,6 +30,7 @@ void main() {
     for (var i = 0; i < segundos * 5 && f.evaluate().isEmpty; i++) {
       await t.pump(const Duration(milliseconds: 200));
     }
+    if (f.evaluate().isEmpty) await foto('falhou');
     expect(f, findsWidgets);
     await t.pump(const Duration(milliseconds: 900));
   }
@@ -38,6 +40,7 @@ void main() {
       'vixya_profiles': '[{"projectId":"p1","name":"Settings","descricao":"Ajustes do celular","cores":"#F59E18"}]',
     });
     Config.backendUrl = _pc;
+    Config.token = 'teste'; // se um pedido escapar para o servidor de verdade, ele recusa
     await pc('adb', 'shell appops set com.vinyapps.vixya_app PROJECT_MEDIA allow'); // a pergunta fica para o release
     await pc('adb', 'shell pm grant com.vinyapps.vixya_app android.permission.POST_NOTIFICATIONS');
     await Store.load();
@@ -52,13 +55,13 @@ void main() {
     await esperar(t, find.text('Vou abrir o Settings'));
     await foto('gravar2_antes');
     await t.tap(find.text('Começar a gravar'));
-    await fora(9);
+    await fora(5); // curta: o emulador leva uns 8 segundos para preparar cada segundo de vídeo
     await foto('gravar3_no_outro_app');
     expect(await pc('adb', 'shell dumpsys window | grep mCurrentFocus'), contains('settings'));
     await pc('adb', 'shell input swipe 500 1700 500 600 600');
-    await fora(4);
+    await fora(1);
     await pc('adb', 'shell cmd statusbar expand-notifications');
-    await fora(3);
+    await fora(2);
     await foto('gravar4_aviso');
     await pc('adb', 'shell input tap 500 865'); // o cronômetro não deixa ler a tela para tocar pelo texto
     await fora(5);
@@ -68,7 +71,9 @@ void main() {
     await http.put(Uri.parse('$_pc/gravada.mp4'), body: crua.readAsBytesSync());
 
     await t.tap(find.text('Fazer meu vídeo'));
-    await esperar(t, find.textContaining('Montando o vídeo'), segundos: 200);
+    await fora(10);
+    await foto('gravar6_preparando');
+    await esperar(t, find.textContaining('Montando o vídeo'), segundos: 300);
     expect(find.text('Pode fechar o app. Eu aviso quando ficar pronto.'), findsOneWidget);
     await foto('aviso1_montando');
     await pc('adb', 'shell input keyevent BACK');
@@ -118,8 +123,9 @@ void main() {
       await pc('adb', 'shell input keyevent KEYCODE_CALL');
       await fora(6);
       await foto('${nome}2_ligacao');
+      final audio = await pc('adb', """shell "dumpsys audio | grep -i -E 'actual mode|silenced' | tail -8" """);
       // ignore: avoid_print
-      print('$nome: ${(await pc('adb', 'shell dumpsys audio | grep -i -m3 "mode"')).trim()}');
+      print('$nome:\n${audio.trim()}');
       await pc('adb', 'emu gsm cancel 5551234');
       await fora(3);
       await pc('adb', 'shell am start -n com.vinyapps.vixya_app/.MainActivity');
@@ -129,7 +135,7 @@ void main() {
     /// Manda ao computador a gravação que está no cortador, para medir a imagem e o som.
     Future<void> entregar(String nome) async {
       await esperar(t, find.text('Dividir'));
-      final f = Store.corte.value!.trechos.first.fonte;
+      final f = t.widget<CutScreen>(find.byType(CutScreen)).projeto.trechos.first.fonte;
       expect(f.uri, startsWith('content://'));
       final copia = await Celular.copiar(Midia(f.uri, f.nome), File('${Store.temp}/$nome.mp4'));
       await http.put(Uri.parse('$_pc/$nome.mp4'), body: copia.readAsBytesSync());

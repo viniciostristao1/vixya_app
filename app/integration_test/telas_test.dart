@@ -23,7 +23,8 @@ void main() {
     SharedPreferences.setMockInitialValues({
       'vixya_profiles': '[{"projectId":"p1","name":"Save List","descricao":"Lista","cores":"#F59E18"}]',
     });
-    Config.backendUrl = _pc; // sem servidor do Vixya aqui: o corte não precisa dele
+    Config.backendUrl = _pc;
+    Config.token = 'teste'; // se um pedido escapar para o servidor de verdade, ele recusa
     await Store.load();
     await Celular.ligar();
     await t.pumpWidget(const VixyaApp());

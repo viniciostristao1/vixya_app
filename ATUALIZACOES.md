@@ -5,6 +5,8 @@ Topo = mais recente. Reconstruído em 2026-12-22 a partir do histórico do git. 
 ## v0.4.0 — 2026-12-23
 **Gravar a tela pelo Vixya.** Em "Novo vídeo", toque em "Gravar agora": o Vixya abre o seu app e grava enquanto você usa. Ao voltar, a gravação já está lá, sem o começo e o fim que
 sobram.
+**Gravar qualquer tela, com som.** Na aba Cortar, "Gravar a tela" vale para outro app, um jogo ou uma chamada: junta o som do celular e a sua voz. Fica salvo na galeria e já abre para
+cortar. Para ouvir as vozes numa chamada, o Android pede um ajuste, uma vez só: o app mostra o caminho em "Som das chamadas". Use o viva-voz.
 **Aviso no celular** quando a prévia ou o vídeo fica pronto, mesmo com o app fechado. Toque nele, e o vídeo abre.
 **Texto do post:** com o vídeo pronto, o botão traz a legenda e as hashtags, e dá para mudar. Ao compartilhar, o texto já vai copiado: é só colar.
 **Roteiro sem sair do app:** com a chave gratuita do Google ligada no servidor, o Vixya olha as telas e escreve o roteiro sozinho, e "Pedir mudança" refaz a prévia ali mesmo. Sem ela,

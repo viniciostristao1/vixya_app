@@ -13,6 +13,7 @@ import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.media.MediaRecorder
 import android.media.projection.MediaProjection
+import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import java.nio.ByteOrder
 
@@ -88,11 +89,13 @@ class Som(c: Context, tela: MediaProjection, private val filme: Filme, private v
     private fun conferirChamada() {
         val agora = audio.mode == AudioManager.MODE_IN_CALL || audio.mode == AudioManager.MODE_IN_COMMUNICATION
         if (agora != emChamada) {
+            Log.w("Vixya", "chamada na gravação: $agora (modo ${audio.mode})")
             emChamada = agora
             mic.release()
             mic = microfone()
             mic.startRecording()
-        } else if (agora && mic.activeRecordingConfiguration?.isClientSilenced == true) {
+        } else if (agora && !calado && mic.activeRecordingConfiguration?.isClientSilenced == true) {
+            Log.w("Vixya", "o Android calou o microfone na chamada")
             calado = true
         }
     }

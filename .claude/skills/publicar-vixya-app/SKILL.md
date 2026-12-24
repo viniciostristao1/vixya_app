@@ -16,7 +16,7 @@ Fonte da verdade: [`AGENTS.md`](../../../AGENTS.md) §3 a §5 e, para o conjunto
 ## Passos
 1. `free -h` e nada pesado rodando ([`PROTOCOLO_VPS.md`](../../../PROTOCOLO_VPS.md)). Depois, em `app/`, um por vez: `flutter pub get`, `flutter analyze lib test` e
    `flutter test --concurrency=1`. Mexeu em `api.dart` ou `store.dart`: `/root/vixya/tools/contrato_app.py`.
-   Mexeu em `corte/`, `celular.dart` ou `nativo/`: push num ramo `teste/<assunto>`, esperar o "Testar no Android" verde e olhar os artefatos `android-34` e `android-36` antes de seguir (`AGENTS.md` §3).
+   Mexeu em `corte/`, `celular.dart` ou `nativo/`: push num ramo `teste/<assunto>`, esperar o "Testar no Android" verde e olhar os artefatos `android-*` antes de seguir (`AGENTS.md` §3).
 2. Versão nova nos dois lugares: `app/pubspec.yaml` (o `+N` sempre maior) e o `kVersao` em `app/lib/versao.dart`.
 3. Entrada no topo do `ATUALIZACOES.md`, na língua de quem usa, e a versão no §7 do `/root/vixya/AGENTS.md`.
 4. `python3 /root/vixya/scripts/guarda_docs.py` tem de dar "ok".

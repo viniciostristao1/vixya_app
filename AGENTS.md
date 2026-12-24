@@ -41,9 +41,15 @@ Este repositório é **público**: nada de chave, senha, dado pessoal ou detalhe
   não toca (vai como trilha, para sair em AAC); nem todo aparelho monta em Full HD em pé (tenta de novo menor).
 
 **Gravar a tela e avisar** (`app/nativo/`; do lado de cá, `celular.dart` e `gravar_sheet.dart`):
-- `Gravador.kt` grava a tela toda, sem som. O Vixya abre o app certo logo depois da permissão, e a gravação para quando a pessoa volta, toca no aviso ou o Android encerra.
-- O Android pede a permissão a cada gravação e, desde o 14, só deixa criar **uma** tela por permissão: na segunda tentativa, em 720, a mesma muda de tamanho.
+- Dois usos do mesmo gravador. "Gravar agora", no novo vídeo, abre o app da pessoa e vai **sem som**: o servidor joga fora o som da gravação, porque a voz e a música entram lá. "Gravar a tela",
+  na aba Cortar, vale para qualquer coisa, com som, e grava **direto na galeria** (uma hora de vídeo não cabe duas vezes no celular).
+- `Gravador.kt` é o serviço e a imagem; `Filme.kt`, o arquivo (codificador e juntador do Android, sem biblioteca); `Som.kt`, o som do aparelho somado ao microfone. Para quando a pessoa volta ao
+  Vixya, toca no aviso, o Android encerra ou o espaço acaba.
+- O Android pede a permissão a cada gravação e, desde o 14, só deixa criar **uma** tela por permissão: ela é a última coisa a ligar.
 - `Projeto.daTela` tira a abertura do outro app e os 2 s da volta, sem apagar nada: em "Aparar" as pontas voltam.
+- **Chamadas (WhatsApp, telefone):** o Android não entrega a voz da chamada a app nenhum e cala o microfone dos outros. Pela
+  [regra dele](https://developer.android.com/media/platform/sharing-audio-input), só ouve quem está ligado em Acessibilidade: é para isso que existe o serviço `Chamadas`, que não lê nada. A voz do outro
+  lado entra pelo viva-voz. Se o microfone ficou mudo, o app diz (`calado`) e mostra o ajuste.
 - `Vigia.kt` pergunta pelo vídeo ao servidor a cada 5 s, com um aviso fixo (exigência do Android) e o processador acordado, por no máximo 40 min. Não há Firebase. Quando o pedido foi para o
   Claude, `espera` ("estado/versão") diz o que ainda não é resposta.
 - Todo ano o Android muda essas regras: o teste na nuvem roda no 14 e no 16.
@@ -55,8 +61,9 @@ cd /root/vixya_app/app && /root/flutter/bin/flutter pub get && /root/flutter/bin
 python3 /root/vixya/scripts/guarda_docs.py           # docs e versão dos dois repositórios
 ```
 - **Android de verdade, na nuvem:** push num ramo `teste/*` roda `.github/workflows/testar-no-android.yml` (~20 min, não mexe no APK publicado): corta vídeos num Android
-  emulado, recebe um "Compartilhar", salva na galeria, grava outro app, envia e espera o aviso. **Obrigatório se mexeu em `corte/`, `celular.dart` ou `nativo/`.** Os artefatos
-  `android-34` e `android-36` trazem as medidas, os quadros e as fotos da tela: olhar, porque foi olhando que se acharam os quadros pretos.
+  emulado, recebe um "Compartilhar", salva na galeria, grava outro app, envia e espera o aviso. **Obrigatório se mexeu em `corte/`, `celular.dart` ou `nativo/`.** São quatro partes ao
+  mesmo tempo (Android 14 e 16; "corte" e "gravar"), e os artefatos `android-*` trazem as medidas, os quadros e as fotos da tela: olhar, porque foi olhando que se acharam os quadros pretos.
+  O teste usa um código de acesso falso de propósito: se o servidor de mentira não responde, o app procura o endereço de verdade, e o envio iria parar lá (aconteceu em 24/12/2026).
 - **Ver as telas sem celular:** `TELAS=<pasta> CAPAS=<pasta> flutter test` grava cada uma como imagem crua (`nome.LARGURAxALTURA.rgba`, converter com PIL).
   Mudança grande de visual: mostrar as imagens ao dono antes de publicar.
 - **App contra o servidor de verdade:** `/root/vixya/tools/contrato_app.py`, quando mexer em `api.dart` ou `store.dart`.
@@ -82,7 +89,7 @@ Fica em `/root/vixya/AGENTS.md` §7, para não haver dois. A versão em vigor es
 - **Abas:** Apps (o próximo passo e um cartão por app do dono; dentro, os vídeos dele e o que o Vixya sabe), Cortar, Vídeos (todos, com filtro) e Ajustes.
 - **Caminho de um vídeo:** Novo vídeo (frase e mídia; a tela pode ser gravada ali mesmo, e a gravação é aparada e reduzida no celular antes de subir) → roteiro (o servidor escreve; se
   não puder, "Falta o roteiro" copia o pedido para o Claude) → prévia → finalizar, editar as cenas ou pedir mudança → salvar ou compartilhar, com o texto do post.
-- **Cortar:** qualquer vídeo do celular. Fita debaixo da agulha; começar, terminar, dividir, apagar, puxar as pontas; formato, título, velocidade, som, juntar, ordem, foto; salvar
+- **Cortar:** qualquer vídeo do celular, ou uma gravação da tela feita ali mesmo. Fita debaixo da agulha; começar, terminar, dividir, apagar, puxar as pontas; formato, título, velocidade, som, juntar, ordem, foto; salvar
   inteiro ou em partes de 30, 60 ou 90 s, no álbum Vixya da galeria.
 - **Compartilhar → Vixya:** vídeo e foto de qualquer app. O app pergunta se é para cortar ou para virar vídeo de um dos apps.
 - **Guardado no aparelho** (`app/lib/store.dart`): apps, ideias já usadas, o jeito preferido, capas, os vídeos finais (baixados sozinhos), o último corte e, até o vídeo acabar, uma
