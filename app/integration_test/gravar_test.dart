@@ -114,10 +114,15 @@ void main() {
       await fora(5);
       await tocando.play();
       await fora(5);
-      await pc('adb', 'emu gsm call 5551234');
-      await fora(4);
-      await pc('adb', 'shell input keyevent KEYCODE_CALL');
-      await fora(6);
+      // o emulador lento às vezes perde a chamada: liga e atende até ela começar
+      for (var i = 0; i < 8; i++) {
+        if ((await pc('adb', """shell "dumpsys audio | grep 'Actual mode'" """)).contains('IN_CALL')) break;
+        if (i.isEven) await pc('adb', 'emu gsm call 5551234');
+        await fora(4);
+        await pc('adb', 'shell input keyevent KEYCODE_CALL');
+        await fora(3);
+      }
+      await fora(5);
       await foto('${nome}2_ligacao');
       final audio = await pc('adb', """shell "dumpsys audio | grep -i -E 'actual mode|silenced' | tail -8" """);
       // ignore: avoid_print
