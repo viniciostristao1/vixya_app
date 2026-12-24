@@ -10,6 +10,7 @@ import '../widgets/pecas.dart';
 import '../widgets/quadro_de.dart';
 import 'apps_screen.dart';
 import 'cut_screen.dart';
+import 'gravar_sheet.dart';
 
 /// Leva vídeos do celular para o cortador, já juntos e em ordem.
 Future<void> cortar(BuildContext context, List<Midia> midias) async {
@@ -57,6 +58,8 @@ class CutTab extends StatelessWidget {
                 final m = await Celular.escolher();
                 if (context.mounted) await cortar(context, m);
               }),
+          const SizedBox(height: 10),
+          BotaoSecundario(tr('gravarTela'), Icons.fiber_manual_record_rounded, () => gravarQualquerTela(context)),
           const SizedBox(height: 10),
           BotaoSecundario(tr('procurarPastas'), Icons.folder_rounded, () async {
             final m = await Celular.escolher(arquivos: true);

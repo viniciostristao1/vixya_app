@@ -218,9 +218,11 @@ class VideoFalso extends VideoPlayerPlatform {
 final naGaleria = <String>[]; // o que foi salvo
 List<Map<String, String>> escolhas = [];
 List<Map<String, Object>> instalados = [];
-Object? telaGravada; // a resposta de "gravar a tela": o arquivo, null (não deixou) ou o erro
+Object? telaGravada; // a resposta de "gravar a tela": onde ficou, null (não deixou) ou o erro
+bool ouveChamadas = false; // ligado em Acessibilidade
 final pedidosAoAndroid = <MethodCall>[];
 String? copiado; // o que está na área de transferência
+bool deixaOuvir = true; // a permissão do microfone
 
 Map<String, Object> instalado(String nome, String pacote) => {'nome': nome, 'pacote': pacote, 'icone': _quadro(gravacao, 0)};
 Map<String, String> midia(Fonte f) => {'uri': f.uri, 'nome': f.nome, 'tipo': 'video/mp4'};
@@ -245,8 +247,10 @@ void apoiar() {
     mandado.clear();
     pedidosAoAndroid.clear();
     instalados = [instalado('Agenda', 'org.agenda'), instalado('Save List', 'com.vinyapps.lista'), instalado('Zap', 'org.zap')];
-    telaGravada = {'caminho': '/tmp/tela_1_gravacao.mp4', 'util': 1.6};
+    telaGravada = {'uri': '/tmp/tela_1_gravacao.mp4', 'util': 1.6, 'calado': false};
+    ouveChamadas = false;
     copiado = null;
+    deixaOuvir = true;
     Celular.recebidos.value = const [];
     Celular.tocado.value = null;
     final m = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -260,6 +264,7 @@ void apoiar() {
       if (c.method == 'recebidos') return <Object?>[];
       if (c.method == 'apps') return instalados;
       if (c.method == 'vigiar') return true;
+      if (c.method == 'chamadas') return ouveChamadas;
       if (c.method == 'gravarTela') return telaGravada is PlatformException ? throw telaGravada! : telaGravada;
       if (c.method == 'copiar') {
         final f = File((c.arguments as Map)['destino'] as String)..parent.createSync(recursive: true);
@@ -267,6 +272,8 @@ void apoiar() {
       }
       return null;
     });
+    m.setMockMethodCallHandler(
+        const MethodChannel('com.llfbandit.record/messages'), (c) async => c.method == 'hasPermission' ? deixaOuvir : null);
     m.setMockMethodCallHandler(const MethodChannel('gal'), (c) async {
       if (c.method.startsWith('put')) naGaleria.add(c.method);
       return c.method.contains('Access') ? true : null;

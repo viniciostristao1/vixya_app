@@ -1,13 +1,17 @@
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:video_player/video_player.dart';
 import 'package:vixya_app/celular.dart';
 import 'package:vixya_app/config.dart';
 import 'package:vixya_app/main.dart';
+import 'package:vixya_app/screens/cut_tab.dart';
 import 'package:vixya_app/store.dart';
+import 'package:vixya_app/theme.dart';
 
 const _pc = 'http://10.0.2.2:8123';
 
@@ -17,20 +21,19 @@ void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
 
-  testWidgets('grava outro app, envia aparado e avisa quando fica pronto', (t) async {
-    Future<String> pc(String o, String oQue) async =>
-        (await http.get(Uri.parse('$_pc/$o?${Uri.encodeComponent(oQue)}'))).body;
-    Future<void> foto(String nome) => pc('foto', nome);
-    // com o Vixya fora da tela não há quadros, e `pump` esperaria por um para sempre
-    Future<void> fora(int segundos) => Future<void>.delayed(Duration(seconds: segundos));
-    Future<void> esperar(Finder f, {int segundos = 40}) async {
-      for (var i = 0; i < segundos * 5 && f.evaluate().isEmpty; i++) {
-        await t.pump(const Duration(milliseconds: 200));
-      }
-      expect(f, findsWidgets);
-      await t.pump(const Duration(milliseconds: 900));
+  Future<String> pc(String o, String oQue) async => (await http.get(Uri.parse('$_pc/$o?${Uri.encodeComponent(oQue)}'))).body;
+  Future<void> foto(String nome) => pc('foto', nome);
+  // com o Vixya fora da tela não há quadros, e `pump` esperaria por um para sempre
+  Future<void> fora(int segundos) => Future<void>.delayed(Duration(seconds: segundos));
+  Future<void> esperar(WidgetTester t, Finder f, {int segundos = 40}) async {
+    for (var i = 0; i < segundos * 5 && f.evaluate().isEmpty; i++) {
+      await t.pump(const Duration(milliseconds: 200));
     }
+    expect(f, findsWidgets);
+    await t.pump(const Duration(milliseconds: 900));
+  }
 
+  testWidgets('grava outro app, envia aparado e avisa quando fica pronto', (t) async {
     SharedPreferences.setMockInitialValues({
       'vixya_profiles': '[{"projectId":"p1","name":"Settings","descricao":"Ajustes do celular","cores":"#F59E18"}]',
     });
@@ -41,12 +44,12 @@ void main() {
     await Celular.ligar();
     await t.pumpWidget(const VixyaApp());
 
-    await esperar(find.text('Novo vídeo'));
+    await esperar(t, find.text('Novo vídeo'));
     await t.tap(find.text('Novo vídeo').first);
-    await esperar(find.text('Gravar agora'));
+    await esperar(t, find.text('Gravar agora'));
     await foto('gravar1_novo');
     await t.tap(find.text('Gravar agora'));
-    await esperar(find.text('Vou abrir o Settings'));
+    await esperar(t, find.text('Vou abrir o Settings'));
     await foto('gravar2_antes');
     await t.tap(find.text('Começar a gravar'));
     await fora(9);
@@ -59,17 +62,17 @@ void main() {
     await foto('gravar4_aviso');
     await pc('adb', 'shell input tap 500 865'); // o cronômetro não deixa ler a tela para tocar pelo texto
     await fora(5);
-    await esperar(find.text('Aparar a gravação'));
+    await esperar(t, find.text('Aparar a gravação'));
     await foto('gravar5_voltou');
     final crua = Directory(Store.temp).listSync().whereType<File>().singleWhere((f) => f.path.contains('/tela_'));
     await http.put(Uri.parse('$_pc/gravada.mp4'), body: crua.readAsBytesSync());
 
     await t.tap(find.text('Fazer meu vídeo'));
-    await esperar(find.textContaining('Montando o vídeo'), segundos: 200);
+    await esperar(t, find.textContaining('Montando o vídeo'), segundos: 200);
     expect(find.text('Pode fechar o app. Eu aviso quando ficar pronto.'), findsOneWidget);
     await foto('aviso1_montando');
     await pc('adb', 'shell input keyevent BACK');
-    await esperar(find.text('Novo vídeo'));
+    await esperar(t, find.text('Novo vídeo'));
     await pc('adb', 'shell input keyevent HOME');
     await fora(8);
     await pc('adb', 'shell cmd statusbar expand-notifications');
@@ -81,11 +84,72 @@ void main() {
     final tocou = await pc('tocar', 'Sua prévia está pronta');
     if (!tocou.startsWith('ok')) await pc('adb', 'shell input tap 500 840');
     await fora(5);
-    await esperar(find.text('Ficou assim'));
+    await esperar(t, find.text('Ficou assim'));
     await t.pump(const Duration(seconds: 5));
     await foto('aviso4_aberto');
     final servicos = await pc('adb', 'shell dumpsys activity services com.vinyapps.vixya_app');
     expect(servicos, isNot(contains('.Vigia')), reason: 'continuou perguntando depois de pronto');
     expect(servicos, isNot(contains('.Gravador')), reason: 'continuou gravando');
   }, timeout: const Timeout(Duration(minutes: 10)));
+
+  testWidgets('qualquer tela com som, e uma ligação no meio', (t) async {
+    await pc('adb', 'shell appops set com.vinyapps.vixya_app PROJECT_MEDIA allow');
+    await pc('adb', 'shell pm grant com.vinyapps.vixya_app android.permission.RECORD_AUDIO');
+    await Store.load();
+    // o som que o aparelho toca: um vídeo com um apito, que continua com o Vixya fora da tela
+    final apito = File('${Store.temp}/apito.mp4')..writeAsBytesSync((await http.get(Uri.parse('$_pc/baixado.mp4'))).bodyBytes);
+    final tocando = VideoPlayerController.file(apito, videoPlayerOptions: VideoPlayerOptions(allowBackgroundPlayback: true));
+    await tocando.initialize();
+    await tocando.setLooping(true);
+
+    Future<void> gravar(String nome) async {
+      await t.pumpWidget(const SizedBox()); // fecha o cortador da vez anterior
+      await t.pumpWidget(MaterialApp(theme: temaVixya(), home: const Scaffold(body: CutTab())));
+      await esperar(t, find.text('Gravar a tela'));
+      await t.tap(find.text('Gravar a tela'));
+      await esperar(t, find.text('Começar a gravar'));
+      await foto('${nome}1_folha');
+      await t.tap(find.text('Começar a gravar'));
+      await fora(5);
+      await tocando.play();
+      await fora(5);
+      await pc('adb', 'emu gsm call 5551234');
+      await fora(4);
+      await pc('adb', 'shell input keyevent KEYCODE_CALL');
+      await fora(6);
+      await foto('${nome}2_ligacao');
+      // ignore: avoid_print
+      print('$nome: ${(await pc('adb', 'shell dumpsys audio | grep -i -m3 "mode"')).trim()}');
+      await pc('adb', 'emu gsm cancel 5551234');
+      await fora(3);
+      await pc('adb', 'shell am start -n com.vinyapps.vixya_app/.MainActivity');
+      await fora(4);
+    }
+
+    /// Manda ao computador a gravação que está no cortador, para medir a imagem e o som.
+    Future<void> entregar(String nome) async {
+      await esperar(t, find.text('Dividir'));
+      final f = Store.corte.value!.trechos.first.fonte;
+      expect(f.uri, startsWith('content://'));
+      final copia = await Celular.copiar(Midia(f.uri, f.nome), File('${Store.temp}/$nome.mp4'));
+      await http.put(Uri.parse('$_pc/$nome.mp4'), body: copia.readAsBytesSync());
+    }
+
+    await gravar('som');
+    expect(find.textContaining('O Android calou o microfone'), findsOneWidget, reason: 'sem Acessibilidade, a chamada cala');
+    await foto('som3_calado');
+    await t.tapAt(const Offset(200, 60));
+    await entregar('som_gravado');
+    await foto('som4_cortador');
+
+    await pc('adb', 'shell settings put secure enabled_accessibility_services com.vinyapps.vixya_app/com.vinyapps.vixya_app.Chamadas');
+    await pc('adb', 'shell settings put secure accessibility_enabled 1');
+    await fora(3);
+    expect(await Celular.chamadasLigadas(), isTrue);
+    await gravar('ouvindo');
+    await foto('ouvindo3_voltou');
+    expect(find.textContaining('O Android calou o microfone'), findsNothing, reason: 'com Acessibilidade, ouve durante a chamada');
+    await entregar('ouvindo_gravado');
+    await tocando.dispose();
+  }, timeout: const Timeout(Duration(minutes: 8)));
 }

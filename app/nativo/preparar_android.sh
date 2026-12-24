@@ -11,7 +11,7 @@ sed -i -E 's/compileSdk *= *flutter\.compileSdkVersion/compileSdk = 36/; s/minSd
   android/app/build.gradle.kts
 python3 nativo/ajustar_manifesto.py android/app/src/main/AndroidManifest.xml
 cp nativo/*.kt android/app/src/main/kotlin/com/vinyapps/vixya_app/
-cp nativo/ic_aviso.xml android/app/src/main/res/drawable/
+cp -r nativo/res/. android/app/src/main/res/
 
 flutter pub get
 # alguns pacotes fixam compileSdk baixo (file_picker chegou a 34): força 36 em todos

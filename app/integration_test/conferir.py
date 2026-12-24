@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Mede cada vídeo que o app fez e junta o primeiro, o meio e o último quadro numa folha."""
+"""Mede cada vídeo que o app fez (e a altura do som) e junta o primeiro, o meio e o último quadro numa folha."""
 import json
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -13,6 +14,9 @@ for v in sorted(pathlib.Path(sys.argv[1]).glob("*.mp4")):
         continue
     img = next(s for s in d["streams"] if s["codec_type"] == "video")
     som = next((s["codec_name"] for s in d["streams"] if s["codec_type"] == "audio"), "sem som")
+    if som != "sem som":                          # -91 dB é silêncio absoluto
+        r = subprocess.run(["ffmpeg", "-i", str(v), "-vn", "-af", "volumedetect", "-f", "null", "-"], capture_output=True, text=True)
+        som += " " + "/".join(re.findall(r"(?:mean|max)_volume: (\S+)", r.stderr)) + " dB"
     n, dur = int(img.get("nb_frames", 0)), float(d["format"]["duration"])
     print(f"{v.name:26} {dur:6.2f} s  {img['width']}x{img['height']}  {img['codec_name']}  {n / dur:5.1f} q/s  "
           f"{int(d['format']['bit_rate']) / 1e6:5.2f} Mb/s  {som}")

@@ -154,6 +154,61 @@ const Map<String, (String, String, String)> kTextos = {
     'Para terminar, vuelve a Vixya. El comienzo y el final ya salen recortados.',
     'To finish, come back to Vixya. The start and end are trimmed for you.',
   ),
+  'gravarTudo2': (
+    'Abra o que quiser gravar: um app, um jogo, uma chamada.',
+    'Abre lo que quieras grabar: una app, un juego, una llamada.',
+    'Open whatever you want to record: an app, a game, a call.',
+  ),
+  'gravarTudo3': (
+    'Para terminar, volte ao Vixya. Fica salvo na galeria.',
+    'Para terminar, vuelve a Vixya. Queda guardado en la galería.',
+    'To finish, come back to Vixya. It is saved to your gallery.',
+  ),
+  'gravacaoDeTela': ('Gravação de tela', 'Grabación de pantalla', 'Screen recording'),
+  'gravacaoSalva': (
+    'Salvo na galeria. Aqui dá para cortar.',
+    'Guardado en la galería. Aquí puedes recortar.',
+    'Saved to your gallery. You can trim it here.',
+  ),
+  'somChamadas': ('Som das chamadas', 'Sonido de las llamadas', 'Call sound'),
+  'chamadasFalta': (
+    'Para ouvir a chamada, falta um ajuste. Toque para ver.',
+    'Para oír la llamada, falta un ajuste. Toca para ver.',
+    'One setting is missing to hear calls. Tap to see.',
+  ),
+  'chamadasProntas': ('Pronto. Use o viva-voz.', 'Listo. Usa el altavoz.', 'Ready. Use the speakerphone.'),
+  'chamadaPorque': (
+    'Durante uma chamada, o Android só deixa ouvir o app que você ligar em Acessibilidade. É uma vez só.',
+    'Durante una llamada, Android solo deja oír a la app que actives en Accesibilidad. Es una sola vez.',
+    'During a call, Android only lets an app listen if you turn it on in Accessibility. You do it once.',
+  ),
+  'chamadaCalada': (
+    'O Android calou o microfone nesta chamada, e as vozes não entraram. Para a próxima, faça uma vez só:',
+    'Android silenció el micrófono en esta llamada y las voces no entraron. Para la próxima, haz esto una sola vez:',
+    'Android muted the microphone during this call, so the voices are missing. For next time, do this once:',
+  ),
+  'chamada1': (
+    'Abra a Acessibilidade e ligue "Vixya: som das chamadas". Pode estar dentro de "Apps baixados".',
+    'Abre Accesibilidad y activa "Vixya: sonido de las llamadas". Puede estar en "Apps descargadas".',
+    'Open Accessibility and turn on "Vixya: call sound". It may be inside "Downloaded apps".',
+  ),
+  'chamada2': (
+    'Se aparecer "configuração restrita": abra os dados do Vixya, toque nos três pontinhos e em "Permitir configurações restritas". Depois ligue de novo.',
+    'Si aparece "ajuste restringido": abre los datos de Vixya, toca los tres puntos y "Permitir ajustes restringidos". Después actívalo otra vez.',
+    'If you see "restricted setting": open the Vixya app info, tap the three dots and "Allow restricted settings". Then turn it on again.',
+  ),
+  'chamada3': (
+    'Na chamada, use o viva-voz: a voz da outra pessoa entra pelo microfone.',
+    'En la llamada, usa el altavoz: la voz de la otra persona entra por el micrófono.',
+    'During the call, use the speakerphone: the other voice comes in through the microphone.',
+  ),
+  'chamadaBanco': (
+    'O Vixya não lê a sua tela. Se um app de banco reclamar, desligue no mesmo lugar.',
+    'Vixya no lee tu pantalla. Si una app de banco se queja, desactívalo en el mismo lugar.',
+    'Vixya does not read your screen. If a banking app complains, turn it off in the same place.',
+  ),
+  'abrirAcessibilidade': ('Abrir Acessibilidade', 'Abrir Accesibilidad', 'Open Accessibility'),
+  'dadosDoVixya': ('Dados do Vixya', 'Datos de Vixya', 'Vixya app info'),
   'comecarGravar': ('Começar a gravar', 'Empezar a grabar', 'Start recording'),
   'gravandoTela': ('Gravando a tela', 'Grabando la pantalla', 'Recording the screen'),
   'gravandoTelaTexto': (

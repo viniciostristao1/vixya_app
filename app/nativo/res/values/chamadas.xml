@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chamadas">Vixya: som das chamadas</string>
+    <string name="chamadas_texto">Deixa o Vixya ouvir o microfone enquanto você grava a tela numa chamada. Ele não lê a sua tela nem toca em nada. Pode desligar quando não estiver usando.</string>
+</resources>

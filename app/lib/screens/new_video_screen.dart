@@ -72,9 +72,10 @@ class _NewVideoScreenState extends State<NewVideoScreen> {
     if (pacote == null || !mounted) return;
     try {
       // na pasta temporária: só o que for aparado e reduzido vai junto com o vídeo
-      final r = await Celular.gravarTela(pacote, File('${Store.temp}/tela_${DateTime.now().millisecondsSinceEpoch}.mp4'));
+      final r = await Celular.gravarTela(
+          pacote: pacote, destino: File('${Store.temp}/tela_${DateTime.now().millisecondsSinceEpoch}.mp4'));
       if (r == null) return; // não deu a permissão
-      final p = Projeto.daTela(await Motor.atual.abrir(r.$1.path, tr('gravacao')), r.$2);
+      final p = Projeto.daTela(await Motor.atual.abrir(r.uri, tr('gravacao')), r.util);
       if (!mounted) return;
       setState(() => _gravacao = p);
       avisar(context, tr('gravouTela'));

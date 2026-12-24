@@ -18,10 +18,11 @@ def attr(nome: str) -> str:
 # O `flutter create` só põe INTERNET nos manifestos de teste: sem isto o APK nasce sem rede.
 for permissao, extra in {
     "INTERNET": {},
-    "RECORD_AUDIO": {},                                # gravar a própria voz
+    "RECORD_AUDIO": {},                                # a própria voz, e o som das gravações de tela
     "WRITE_EXTERNAL_STORAGE": {"maxSdkVersion": "29"},  # galeria, só no Android antigo
     "FOREGROUND_SERVICE": {},
     "FOREGROUND_SERVICE_MEDIA_PROJECTION": {},         # gravar a tela de outro app
+    "FOREGROUND_SERVICE_MICROPHONE": {},               # ... com o microfone
     "FOREGROUND_SERVICE_DATA_SYNC": {},                # perguntar pelo vídeo com o app fechado
     "WAKE_LOCK": {},                                   # ... e com a tela apagada
     "POST_NOTIFICATIONS": {},                          # "sua prévia está pronta"
@@ -46,8 +47,16 @@ for acao in ("SEND", "SEND_MULTIPLE"):
     for tipo in ("video/*", "image/*"):
         ET.SubElement(filtro, "data", {attr("mimeType"): tipo})
 
-for servico, tipo in {".Gravador": "mediaProjection", ".Vigia": "dataSync"}.items():
+for servico, tipo in {".Gravador": "mediaProjection|microphone", ".Vigia": "dataSync"}.items():
     ET.SubElement(app, "service", {attr("name"): servico, attr("exported"): "false", attr("foregroundServiceType"): tipo})
+
+# ouvir durante uma chamada: o Android só deixa a quem a pessoa ligou em Acessibilidade
+chamadas = ET.SubElement(app, "service", {
+    attr("name"): ".Chamadas", attr("exported"): "true", attr("label"): "@string/chamadas",
+    attr("permission"): "android.permission.BIND_ACCESSIBILITY_SERVICE"})
+ET.SubElement(ET.SubElement(chamadas, "intent-filter"), "action",
+              {attr("name"): "android.accessibilityservice.AccessibilityService"})
+ET.SubElement(chamadas, "meta-data", {attr("name"): "android.accessibilityservice", attr("resource"): "@xml/chamadas"})
 
 # ver os apps com ícone na tela inicial: é a lista de "qual app vamos gravar?"
 consultas = raiz.find("queries")

@@ -16,6 +16,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -43,7 +44,7 @@ class MainActivity : FlutterActivity() {
         super.onCreate(savedInstanceState)
         // o Android fechou esta tela no meio de uma gravação: ela acaba aqui, e chega como um vídeo compartilhado
         Gravador.atual?.let {
-            Gravador.aoTerminar = { f, _ -> if (f != null) chegou(listOf(mapOf("uri" to f.path, "nome" to f.name, "tipo" to "video/mp4"))) }
+            Gravador.aoTerminar = { g -> if (g != null) chegou(listOf(mapOf("uri" to "${g["uri"]}", "nome" to "", "tipo" to "video/mp4"))) }
             it.parar()
         }
         if (savedInstanceState == null) receber(intent) // recriada pelo sistema: já foi recebido antes
@@ -80,6 +81,12 @@ class MainActivity : FlutterActivity() {
                 "telaAcesa" -> {
                     val f = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                     if (c.arguments == true) window.addFlags(f) else window.clearFlags(f)
+                    r.success(null)
+                }
+                "chamadas" -> r.success(chamadasLigadas())
+                "ajustes" -> {
+                    startActivity(if (c.arguments == "app") Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                        else Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                     r.success(null)
                 }
                 "apps" -> apps(r)
@@ -202,7 +209,14 @@ class MainActivity : FlutterActivity() {
         return ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
     }
 
+    /** A pessoa ligou o Vixya em Acessibilidade? É o que deixa ouvir durante uma chamada. */
+    private fun chamadasLigadas() = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+        .orEmpty().split(':').any { it.startsWith("$packageName/") }
+
     private fun gravarTela(c: MethodCall, r: MethodChannel.Result) {
+        val naGaleria = c.argument<String>("destino") == null
+        // direto na galeria e com o som do aparelho, só do Android 10 em diante
+        if (Gravador.atual != null || (naGaleria && Build.VERSION.SDK_INT < 29)) return r.error("gravar", "agora não dá", null)
         gravacao?.success(null)
         gravacao = r
         pedidoDeGravar = c
@@ -229,8 +243,8 @@ class MainActivity : FlutterActivity() {
             // sem CLEAR_TASK: o app volta do jeito que a pessoa deixou
             if (app != null) startActivity(app) else moveTaskToBack(true)
         }
-        Gravador.aoTerminar = { f, util ->
-            if (f != null) gravacao?.success(mapOf("caminho" to f.path, "util" to util)) else gravacao?.error("gravar", "sem vídeo", null)
+        Gravador.aoTerminar = { g ->
+            if (g != null) gravacao?.success(g) else gravacao?.error("gravar", "sem vídeo", null)
             gravacao = null
         }
         val (l, a) = if (Build.VERSION.SDK_INT >= 30) {
@@ -241,7 +255,8 @@ class MainActivity : FlutterActivity() {
         }
         val s = Intent(this, Gravador::class.java).putExtra("codigo", resultCode).putExtra("permissao", permissao)
             .putExtra("destino", c.argument<String>("destino")).putExtra("titulo", c.argument<String>("titulo"))
-            .putExtra("texto", c.argument<String>("texto")).putExtra("l", l).putExtra("a", a)
+            .putExtra("texto", c.argument<String>("texto")).putExtra("som", c.argument<Boolean>("som") == true)
+            .putExtra("l", l).putExtra("a", a)
             .putExtra("dpi", resources.configuration.densityDpi)
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(s) else startService(s)
     }

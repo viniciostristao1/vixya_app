@@ -25,6 +25,9 @@ class Midia {
 /// Um app instalado neste celular, para o Vixya abrir e gravar.
 typedef AppInstalado = ({String nome, String pacote, Uint8List icone});
 
+/// Uma gravação de tela: onde ficou, em que segundo o Vixya saiu da frente, e se o Android calou o microfone numa chamada.
+typedef Gravacao = ({String uri, double util, bool calado});
+
 /// O que só o Android sabe fazer. O outro lado está em `nativo/`.
 abstract final class Celular {
   static const canal = MethodChannel('vixya/celular');
@@ -78,18 +81,25 @@ abstract final class Celular {
 
   static Map<String, String> get _canais => {'canalAndando': tr('canalAndando'), 'canalPronto': tr('canalPronto')};
 
-  /// Abre [pacote] e grava a tela até a pessoa voltar ao Vixya. Devolve o arquivo e o segundo em que o outro app
-  /// apareceu; null se ela não deu a permissão. Lança [PlatformException] se o Android não conseguiu gravar.
-  static Future<(File, double)?> gravarTela(String pacote, File destino) async {
+  /// Grava a tela até a pessoa voltar ao Vixya. Com [pacote], abre esse app antes; sem [destino], grava direto na
+  /// galeria. Devolve null se ela não deu a permissão. Lança [PlatformException] se o Android não conseguiu gravar.
+  static Future<Gravacao?> gravarTela({String pacote = '', File? destino, bool som = false}) async {
     final r = await canal.invokeMapMethod<String, Object?>('gravarTela', {
       ..._canais,
       'pacote': pacote,
-      'destino': destino.path,
+      'destino': destino?.path,
+      'som': som,
       'titulo': tr('gravandoTela'),
       'texto': tr('gravandoTelaTexto'),
     });
-    return r == null ? null : (File(r['caminho']! as String), (r['util']! as num).toDouble());
+    return r == null ? null : (uri: r['uri']! as String, util: (r['util']! as num).toDouble(), calado: r['calado']! as bool);
   }
+
+  /// A pessoa ligou o Vixya em Acessibilidade? Sem isso, o Android cala o microfone durante uma chamada.
+  static Future<bool> chamadasLigadas() async => await canal.invokeMethod<bool>('chamadas') ?? false;
+
+  /// Abre os ajustes do Android: a lista de Acessibilidade ou os dados do Vixya.
+  static Future<void> abrirAjustes({bool doApp = false}) => canal.invokeMethod<void>('ajustes', doApp ? 'app' : 'acessibilidade');
 
   // ---------------------------------------------------------------- avisar quando ficar pronto
   /// Pergunta por este vídeo ao servidor, mesmo com o app fechado, e avisa quando ele ficar pronto. Repetir não faz mal.

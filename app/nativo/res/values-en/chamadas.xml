@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chamadas">Vixya: call sound</string>
+    <string name="chamadas_texto">Lets Vixya hear the microphone while you record the screen during a call. It does not read your screen or touch anything. You can turn it off when you are not using it.</string>
+</resources>
