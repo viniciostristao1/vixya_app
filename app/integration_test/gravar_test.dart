@@ -142,7 +142,7 @@ void main() {
     }
 
     await gravar('som');
-    expect(find.textContaining('O Android calou o microfone'), findsOneWidget, reason: 'sem Acessibilidade, a chamada cala');
+    await esperar(t, find.textContaining('O Android calou o microfone')); // sem Acessibilidade, a chamada cala
     await foto('som3_calado');
     await t.tapAt(const Offset(200, 60));
     await entregar('som_gravado');
@@ -153,9 +153,9 @@ void main() {
     await fora(3);
     expect(await Celular.chamadasLigadas(), isTrue);
     await gravar('ouvindo');
+    await entregar('ouvindo_gravado');
     await foto('ouvindo3_voltou');
     expect(find.textContaining('O Android calou o microfone'), findsNothing, reason: 'com Acessibilidade, ouve durante a chamada');
-    await entregar('ouvindo_gravado');
     await tocando.dispose();
   }, timeout: const Timeout(Duration(minutes: 8)));
 }
