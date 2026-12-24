@@ -69,8 +69,10 @@ void main() {
     await tocarEm(t, 'Continuar de onde parei');
     await assentar(t);
     expect(find.text('Dividir'), findsOneWidget);
+    expect(orientacao, ['DeviceOrientation.portraitUp']);
     await t.pageBack();
     await t.pumpAndSettle();
+    expect(orientacao, isEmpty);
     await tocarEm(t, 'Apps');
   });
 
@@ -94,6 +96,42 @@ void main() {
         expect(t.takeException(), isNull, reason: '$chave em ${l.label}');
       }
     }
+  });
+
+  teste('as sete ferramentas ficam à vista e no mesmo lugar, até em celular pequeno', (t) async {
+    await preparar();
+    const nomes = ['formato', 'tituloVideo', 'velocidade', 'comSom', 'juntarVideo', 'ordem', 'tirarFoto'];
+    for (final l in AppLanguage.values) {
+      langCtrl.current.value = l;
+      for (final (tamanho, letra) in [(const Size(407, 904), 1.0), (const Size(340, 640), 1.3)]) {
+        Future<List<Rect>> lugares(Projeto p) async {
+          await t.pumpWidget(const SizedBox());
+          await mostrar(t, CutScreen(p), tamanho: tamanho, letra: letra);
+          return [
+            for (final n in nomes)
+              t.getRect(find.ancestor(of: find.text(tr(n)).hitTestable(), matching: find.byType(InkWell)).first)
+          ];
+        }
+
+        final r = await lugares(inteira);
+        expect(await lugares(tres()), r, reason: '${l.label}, $tamanho');
+        expect({for (final x in r.take(4)) (x.top, x.bottom)}, hasLength(1), reason: 'fileira de cima, ${l.label}');
+        expect({for (final x in r.skip(4)) (x.top, x.bottom)}, hasLength(1), reason: 'fileira de baixo, ${l.label}');
+        expect(r.every((x) => x.height >= 48), isTrue, reason: 'pequeno demais para o dedo');
+      }
+    }
+  });
+
+  teste('"Ordem" apagada diz o que falta, e acende com dois pedaços', (t) async {
+    await preparar();
+    await mostrar(t, CutScreen(inteira));
+    await tocarEm(t, 'Ordem');
+    expect(find.text('Para mudar a ordem, divida o vídeo ou junte outro.'), findsOneWidget);
+    expect(find.text('Segure e arraste para mudar a ordem.'), findsNothing);
+    await irPara(t, '0:20');
+    await tocarEm(t, 'Dividir');
+    await tocarEm(t, 'Ordem');
+    expect(find.text('Segure e arraste para mudar a ordem.'), findsOneWidget);
   });
 
   teste('arrastar, começar, terminar e desfazer', (t) async {

@@ -37,6 +37,8 @@ Este repositório é **público**: nada de chave, senha, dado pessoal ou detalhe
 - `motor.dart` é a única porta para o `pro_video_editor` (Media3, do Android). Versão presa no `pubspec`: ele muda toda semana.
 - Vídeo é lido no lugar em que está (`content://`), sem copiar. Só o que vai ao servidor vira arquivo.
 - `moldura.dart` desenha o fundo desfocado e o título: o mesmo desenho na tela e no arquivo salvo.
+- **As sete ferramentas do `cut_screen.dart` ficam sempre à vista,** em duas fileiras fixas, no lugar de uma barra que deslizava (escolha do dono, 24/12/2026). A que ainda não serve fica apagada
+  e explica no toque. Ferramenta nova entra na fileira de baixo. A tela não vira: deitada, o vídeo some e os botões não cabem.
 - **Cada regra do `motor.dart` veio de um defeito visto no Android:** composição deixa quadros pretos no fim (por isso o segundo passo); som do YouTube é Opus, que o WhatsApp
   não toca (vai como trilha, para sair em AAC); nem todo aparelho monta em Full HD em pé (tenta de novo menor).
 

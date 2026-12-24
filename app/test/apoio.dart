@@ -222,6 +222,7 @@ Object? telaGravada; // a resposta de "gravar a tela": onde ficou, null (não de
 bool ouveChamadas = false; // ligado em Acessibilidade
 final pedidosAoAndroid = <MethodCall>[];
 String? copiado; // o que está na área de transferência
+List<Object?> orientacao = const []; // em que posições a tela pode ficar; vazio: todas
 bool deixaOuvir = true; // a permissão do microfone
 
 Map<String, Object> instalado(String nome, String pacote) => {'nome': nome, 'pacote': pacote, 'icone': _quadro(gravacao, 0)};
@@ -250,12 +251,14 @@ void apoiar() {
     telaGravada = {'uri': '/tmp/tela_1_gravacao.mp4', 'util': 1.6, 'calado': false};
     ouveChamadas = false;
     copiado = null;
+    orientacao = const [];
     deixaOuvir = true;
     Celular.recebidos.value = const [];
     Celular.tocado.value = null;
     final m = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     m.setMockMethodCallHandler(SystemChannels.platform, (c) async {
       if (c.method == 'Clipboard.setData') copiado = (c.arguments as Map)['text'] as String;
+      if (c.method == 'SystemChrome.setPreferredOrientations') orientacao = c.arguments as List<Object?>;
       return null;
     });
     m.setMockMethodCallHandler(Celular.canal, (c) async {

@@ -58,11 +58,14 @@ class _CutScreenState extends State<CutScreen> with SingleTickerProviderStateMix
   @override
   void initState() {
     super.initState();
+    // deitado, os botões não cabem e o vídeo some
+    SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp]);
     _carregarFundos();
   }
 
   @override
   void dispose() {
+    SystemChrome.setPreferredOrientations(const []); // as outras telas viram com o celular
     _fimDoAviso?.cancel();
     _passo?.cancel();
     _tocador.dispose();
@@ -246,40 +249,43 @@ class _CutScreenState extends State<CutScreen> with SingleTickerProviderStateMix
     );
   }
 
-  void _escolherOrdem() => _opcoes(
-        'ordem',
-        (por) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const SizedBox(height: 6),
-          Text(tr('ordemTexto'), style: const TextStyle(fontSize: 15, color: Cores.suave)),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 128,
-            child: ReorderableListView(
-              scrollDirection: Axis.horizontal,
-              proxyDecorator: (c, _, _) => Material(color: Colors.transparent, child: c),
-              onReorderItem: (de, para) => por(_p.mover(de, para)),
-              children: [
-                for (final (i, t) in _p.trechos.indexed)
-                  Padding(
-                    key: ObjectKey(t),
-                    padding: const EdgeInsets.only(right: 10),
-                    child: SizedBox(
-                      width: 92,
-                      child: Column(children: [
-                        Expanded(
-                          child: ClipRRect(borderRadius: BorderRadius.circular(14), child: QuadroDe(t.fonte, t.ini)),
-                        ),
-                        const SizedBox(height: 5),
-                        Text('${i + 1}  ·  ${relogio(t.dur)}', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
-                      ]),
-                    ),
+  void _escolherOrdem() {
+    if (_p.trechos.length < 2) return _dizer(tr('ordemPede'));
+    _opcoes(
+      'ordem',
+      (por) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const SizedBox(height: 6),
+        Text(tr('ordemTexto'), style: const TextStyle(fontSize: 15, color: Cores.suave)),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 128,
+          child: ReorderableListView(
+            scrollDirection: Axis.horizontal,
+            proxyDecorator: (c, _, _) => Material(color: Colors.transparent, child: c),
+            onReorderItem: (de, para) => por(_p.mover(de, para)),
+            children: [
+              for (final (i, t) in _p.trechos.indexed)
+                Padding(
+                  key: ObjectKey(t),
+                  padding: const EdgeInsets.only(right: 10),
+                  child: SizedBox(
+                    width: 92,
+                    child: Column(children: [
+                      Expanded(
+                        child: ClipRRect(borderRadius: BorderRadius.circular(14), child: QuadroDe(t.fonte, t.ini)),
+                      ),
+                      const SizedBox(height: 5),
+                      Text('${i + 1}  ·  ${relogio(t.dur)}', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                    ]),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
-          const SizedBox(height: 8),
-        ]),
-      );
+        ),
+        const SizedBox(height: 8),
+      ]),
+    );
+  }
 
   Future<void> _irParaMinuto() async {
     _tocador.pausar();
@@ -416,55 +422,60 @@ class _CutScreenState extends State<CutScreen> with SingleTickerProviderStateMix
     );
   }
 
-  Widget _acao(IconData i, String nome, VoidCallback f, {bool apagada = false}) => Expanded(
+  /// Um botão que divide a fileira com os vizinhos. O que ainda não serve fica apagado, no mesmo lugar.
+  Widget _tecla(VoidCallback f, Color cor, {required double respiro, required bool apagada, required List<Widget> filhos}) =>
+      Expanded(
         child: Opacity(
           opacity: apagada ? .45 : 1,
           child: Material(
-            color: Cores.cartao,
-            borderRadius: BorderRadius.circular(18),
+            color: cor,
+            borderRadius: BorderRadius.circular(17),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: f,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 11),
-                child: Column(children: [
-                  Icon(i, size: 25, color: Cores.destaque),
-                  const SizedBox(height: 5),
-                  SizedBox(
-                    height: MediaQuery.textScalerOf(context).scale(13) * 2.3,
-                    child: Center(
-                      child: Text(tr(nome),
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 13, height: 1.15, fontWeight: FontWeight.w600)),
-                    ),
-                  ),
-                ]),
+                // em celular baixo, os botões cedem espaço para o vídeo
+                padding: EdgeInsets.symmetric(
+                    horizontal: 3, vertical: MediaQuery.sizeOf(context).height < 700 ? respiro - 4 : respiro),
+                child: Column(children: filhos),
               ),
             ),
           ),
         ),
       );
 
-  Widget _opcao(IconData i, String nome, VoidCallback f, {bool ligada = false}) => Material(
-        color: ligada ? Cores.destaque : Cores.fundoEscuro,
-        borderRadius: BorderRadius.circular(99),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: f,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
-            child: Row(children: [
-              Icon(i, size: 19, color: ligada ? Cores.preto : Cores.creme),
-              const SizedBox(width: 7),
-              Text(nome,
-                  style: TextStyle(
-                      fontSize: 14.5, fontWeight: FontWeight.w600, color: ligada ? Cores.preto : Cores.creme)),
-            ]),
+  /// O corte: age onde a agulha está.
+  Widget _acao(IconData i, String nome, VoidCallback f, {bool apagada = false}) =>
+      _tecla(f, Cores.cartao, respiro: 11, apagada: apagada, filhos: [
+        Icon(i, size: 25, color: Cores.destaque),
+        const SizedBox(height: 5),
+        SizedBox(
+          height: MediaQuery.textScalerOf(context).scale(13) * 2.3,
+          child: Center(
+            child: Text(tr(nome),
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, height: 1.15, fontWeight: FontWeight.w600)),
           ),
         ),
-      );
+      ]);
+
+  /// As outras ferramentas, menores. Nome que não cabe encolhe, em vez de perder o fim.
+  Widget _ferramenta(IconData i, String nome, VoidCallback f, {bool ligada = false, bool apagada = false}) {
+    final tinta = ligada ? Cores.preto : Cores.creme;
+    return _tecla(f, ligada ? Cores.destaque : Cores.fundoEscuro, respiro: 9, apagada: apagada, filhos: [
+      Icon(i, size: 21, color: tinta),
+      const SizedBox(height: 4),
+      SizedBox(
+        height: MediaQuery.textScalerOf(context).scale(13) * 1.25,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(tr(nome), style: TextStyle(fontSize: 13, height: 1.2, fontWeight: FontWeight.w600, color: tinta)),
+        ),
+      ),
+    ]);
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -507,18 +518,21 @@ class _CutScreenState extends State<CutScreen> with SingleTickerProviderStateMix
             if (widget.soAparar)
               const SizedBox(height: 14)
             else
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
-                child: Row(spacing: 8, children: [
-                  _opcao(Icons.crop_rounded, tr('formato'), _escolherFormato, ligada: _p.formato != Formato.original),
-                  _opcao(Icons.title_rounded, tr('tituloVideo'), _escreverTitulo, ligada: _p.titulo.isNotEmpty),
-                  _opcao(Icons.speed_rounded, tr('velocidade'), _escolherVelocidade, ligada: _p.velocidade != 1),
-                  _opcao(_p.som ? Icons.volume_up_rounded : Icons.volume_off_rounded, tr(_p.som ? 'comSom' : 'semSom'),
-                      () => _mudar(_p.com(som: !_p.som)), ligada: !_p.som),
-                  _opcao(Icons.add_rounded, tr('juntarVideo'), _juntar),
-                  if (_p.trechos.length > 1) _opcao(Icons.swap_horiz_rounded, tr('ordem'), _escolherOrdem),
-                  _opcao(Icons.photo_camera_rounded, tr('tirarFoto'), _foto),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                child: Column(spacing: 7, children: [
+                  Row(spacing: 7, children: [
+                    _ferramenta(Icons.crop_rounded, 'formato', _escolherFormato, ligada: _p.formato != Formato.original),
+                    _ferramenta(Icons.title_rounded, 'tituloVideo', _escreverTitulo, ligada: _p.titulo.isNotEmpty),
+                    _ferramenta(Icons.speed_rounded, 'velocidade', _escolherVelocidade, ligada: _p.velocidade != 1),
+                    _ferramenta(_p.som ? Icons.volume_up_rounded : Icons.volume_off_rounded, _p.som ? 'comSom' : 'semSom',
+                        () => _mudar(_p.com(som: !_p.som)), ligada: !_p.som),
+                  ]),
+                  Row(spacing: 7, children: [
+                    _ferramenta(Icons.add_rounded, 'juntarVideo', _juntar),
+                    _ferramenta(Icons.swap_horiz_rounded, 'ordem', _escolherOrdem, apagada: _p.trechos.length < 2),
+                    _ferramenta(Icons.photo_camera_rounded, 'tirarFoto', _foto),
+                  ]),
                 ]),
               ),
           ]),

@@ -490,6 +490,11 @@ const Map<String, (String, String, String)> kTextos = {
   'juntarVideo': ('Juntar vídeo', 'Unir video', 'Add video'),
   'ordem': ('Ordem', 'Orden', 'Order'),
   'ordemTexto': ('Segure e arraste para mudar a ordem.', 'Mantén y arrastra para cambiar el orden.', 'Hold and drag to change the order.'),
+  'ordemPede': (
+    'Para mudar a ordem, divida o vídeo ou junte outro.',
+    'Para cambiar el orden, divide el video o une otro.',
+    'To change the order, split the video or add another.',
+  ),
   'tirarFoto': ('Tirar foto', 'Sacar foto', 'Save a photo'),
   'fotoSalva': ('Foto salva na galeria', 'Foto guardada en la galería', 'Photo saved to gallery'),
   'salvarCorte': ('Salvar o corte', 'Guardar el corte', 'Save the cut'),

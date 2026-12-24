@@ -2,6 +2,11 @@
 
 Topo = mais recente. Reconstruído em 2026-12-22 a partir do histórico do git. Melhorias só do servidor não pedem versão nova do app.
 
+## v0.4.1 — 2026-12-24
+**Cortar com tudo à vista.** Formato, Título, Velocidade, Som, Juntar vídeo, Ordem e Tirar foto agora são botões fixos, em duas fileiras: não precisa mais deslizar para achar. "Ordem" fica
+apagada enquanto o vídeo tem um pedaço só; tocada, ela diz o que falta.
+A tela de cortar fica sempre em pé: com o celular deitado, o vídeo sumia e parte dos botões ficava de fora.
+
 ## v0.4.0 — 2026-12-23
 **Gravar a tela pelo Vixya.** Em "Novo vídeo", toque em "Gravar agora": o Vixya abre o seu app e grava enquanto você usa. Ao voltar, a gravação já está lá, sem o começo e o fim que
 sobram.
